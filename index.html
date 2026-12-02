@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DIY 支援ツール</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DIYツール">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#eef1f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121816" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&display=swap" crossorigin="anonymous">
+<style>
+/* iPhone のホーム画面に追加して使う Web アプリ版。
+   layout: 1 列。上で「ビスのラベル／買い出しリスト」を切り替え、下に印刷画像と「印刷へ送る」。画像は常に 384 ドット幅の白黒 */
+:root{
+  --bg:#eef1f0; --surface:#ffffff; --ink:#17211e; --muted:#5b6965;
+  --line:#cfd6d3; --accent:#0d6b5a; --accent-ink:#ffffff; --danger:#a3312a;
+  --font: -apple-system, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121816; --surface:#1b2421; --ink:#e8eeec; --muted:#9aa8a4;
+    --line:#33403c; --accent:#4fc2a9; --accent-ink:#0b1412; --danger:#f08a80;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121816; --surface:#1b2421; --ink:#e8eeec; --muted:#9aa8a4;
+  --line:#33403c; --accent:#4fc2a9; --accent-ink:#0b1412; --danger:#f08a80;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.5}
+main{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:16px;
+  padding:calc(20px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+.view{display:flex;flex-direction:column;gap:16px}
+h1{font-size:22px;margin:0;font-weight:800;letter-spacing:.02em}
+h2{font-size:14px;margin:0;color:var(--muted);font-weight:700;letter-spacing:.06em}
+section{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.full{grid-column:1 / -1}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:600;min-width:0}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;min-width:0}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{font:inherit;font-weight:700;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px 12px;cursor:pointer;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px}
+.row .use{flex:1;text-align:left;min-width:0;overflow-wrap:anywhere}
+.row .small{flex:none}
+.row .del{color:var(--danger);flex:none}
+.item{flex:1;min-width:0;overflow-wrap:anywhere;padding:10px 0;border-bottom:1px solid var(--line)}
+.item b{font-weight:700}
+.item span{color:var(--muted);margin-left:8px}
+.empty{color:var(--muted);font-size:14px;margin:0}
+.tabs{display:grid;grid-template-columns:1fr 1fr;position:sticky;top:env(safe-area-inset-top);z-index:2;background:var(--bg);border-bottom:2px solid var(--line);padding-top:6px}
+.tabs button{border:0;border-radius:0;background:transparent;color:var(--muted);padding:12px 8px;border-bottom:4px solid transparent;margin-bottom:-2px}
+.tabs button[aria-pressed="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.out{align-items:center}
+.out h2{align-self:flex-start}
+#img{width:100%;max-width:384px;height:auto;border:1px solid var(--line);background:#fff;image-rendering:pixelated;display:block}
+.send{width:100%;font-size:18px;padding:14px 16px}
+.how{margin:0;font-weight:700;font-size:15px;align-self:flex-start}
+.ver{align-self:center;margin:0;font-size:12px;color:var(--muted)}
+.hint p{margin:0;font-size:14px}
+.hint button{align-self:flex-start}
+.note{margin:0;font-size:13px;color:var(--muted);align-self:flex-start}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+<main>
+  <h1>DIY 支援ツール</h1>
+
+  <section class="hint" id="install" aria-labelledby="h-install" hidden>
+    <h2 id="h-install">ホーム画面に追加すると、アプリのように開けます</h2>
+    <p>Safari の下にある共有ボタン（四角から矢印が出ている印）を押し、「ホーム画面に追加」を選びます。</p>
+    <button type="button" id="installClose">この案内を閉じる</button>
+  </section>
+
+  <div class="tabs" role="group" aria-label="画面の切り替え">
+    <button type="button" id="tabLabel" aria-pressed="true">ビス管理</button>
+    <button type="button" id="tabShop" aria-pressed="false">買い出し</button>
+  </div>
+
+  <div class="view" id="viewLabel">
+    <section aria-labelledby="h-fav">
+      <h2 id="h-fav">よく使うビス（押すと下に画像が出ます）</h2>
+      <div class="rows" id="favs"></div>
+      <p class="empty" id="favEmpty" hidden>まだ保存がありません。下で入力して「よく使うビスに保存」を押してください。</p>
+    </section>
+
+    <section aria-labelledby="h-form">
+      <h2 id="h-form">ラベルの中身</h2>
+      <div class="seg" role="group" aria-label="ラベルのデザイン">
+        <button type="button" id="styleDraw" aria-pressed="true">図面</button>
+        <button type="button" id="styleSimple" aria-pressed="false">シンプル</button>
+      </div>
+      <p class="note" id="drawNote">ビスの絵は縮尺どおりです。65mm までは横幅に収め、それより長いビスはラベルを横向きにして長く印刷します。</p>
+      <div class="grid">
+        <label class="full">ビスの種類
+          <select id="type"><option>コーススレッド</option><option>スリムビス</option><option>極細ビス</option><option>皿タッピング</option><option>トラスタッピング</option><option>なべタッピング</option><option>木ネジ</option><option>ドリルビス</option><option>小ネジ</option><option>ボルト</option><option>釘</option></select>
+        </label>
+        <label>太さ (mm)
+          <select id="dia"><option>2.1</option><option>2.4</option><option>2.6</option><option>2.7</option><option>3</option><option>3.1</option><option>3.3</option><option>3.5</option><option>3.8</option><option>4</option><option>4.2</option><option>4.5</option><option>5</option><option>5.3</option><option>6</option></select>
+        </label>
+        <label>長さ (mm)
+          <select id="len"><option>8</option><option>10</option><option>12</option><option>16</option><option>20</option><option>25</option><option>28</option><option>30</option><option>32</option><option>35</option><option>38</option><option>40</option><option>41</option><option>45</option><option>50</option><option>51</option><option>57</option><option>65</option><option>75</option><option>90</option><option>100</option><option>120</option></select>
+        </label>
+        <label>頭の形
+          <select id="head"><option>皿</option><option>ラッパ</option><option>なべ</option><option>トラス</option><option>六角</option><option value="">（書かない）</option></select>
+        </label>
+        <label>色・材質
+          <select id="material"><option>ユニクロ</option><option>ステンレス</option><option>黒</option><option>ブロンズ</option><option>クロメート</option><option>真鍮</option><option value="">（書かない）</option></select>
+        </label>
+        <label>用途
+          <select id="use"><option>木材用</option><option>薄鉄板・木材用</option><option>軽天材用</option><option>鉄板用</option><option>コンクリート用</option><option value="">（書かない）</option></select>
+        </label>
+        <label>ドライバーのビット
+          <select id="bit"><option>1番</option><option selected>2番</option><option>3番</option><option value="">（書かない）</option></select>
+        </label>
+        <label class="full">メモ（空でもよい）
+          <input id="memo" autocomplete="off">
+        </label>
+        <label class="full">同じものを何枚
+          <input id="copies" inputmode="numeric" value="1" autocomplete="off">
+        </label>
+      </div>
+      <button type="button" id="saveFav">よく使うビスに保存</button>
+    </section>
+  </div>
+
+  <div class="view" id="viewShop" hidden>
+    <section aria-labelledby="h-add">
+      <h2 id="h-add">買うものを足す</h2>
+      <div class="grid">
+        <label class="full">品名
+          <input id="shopName" list="shopList" autocomplete="off">
+          <datalist id="shopList"><option value="コーススレッド"><option value="スリムビス"><option value="針葉樹合板 12mm"><option value="シナ合板"><option value="2×4 材"><option value="1×4 材"><option value="木工用ボンド"><option value="サンドペーパー"><option value="チャック付き袋"><option value="マスキングテープ"></datalist>
+        </label>
+        <label class="full">数・サイズ（空でもよい）
+          <input id="shopQty" autocomplete="off">
+        </label>
+      </div>
+      <button type="button" class="primary" id="shopAdd">リストに足す</button>
+    </section>
+
+    <section aria-labelledby="h-list">
+      <h2 id="h-list">買い出しリスト</h2>
+      <div class="rows" id="shopRows"></div>
+      <p class="empty" id="shopEmpty" hidden>まだ何もありません。上で品名を入れて足してください。</p>
+      <button type="button" id="shopClear">リストを空にする</button>
+    </section>
+  </div>
+
+  <section aria-labelledby="h-paper" hidden>
+    <h2 id="h-paper">シール紙</h2>
+    <div class="seg">
+      <button type="button" id="modeCut" aria-pressed="true">1 枚ずつ切れ目あり</button>
+      <button type="button" id="modeRoll" aria-pressed="false">切れ目なし（長い紙）</button>
+    </div>
+    <div class="grid" id="cutGrid">
+      <label>ラベル 1 枚の縦 (mm)
+        <input id="labelH" inputmode="decimal" value="30" autocomplete="off">
+      </label>
+      <label>ラベルのすき間 (mm)
+        <input id="gap" inputmode="decimal" value="0" autocomplete="off">
+      </label>
+    </div>
+  </section>
+
+  <section class="out" aria-labelledby="h-out" id="out">
+    <h2 id="h-out">印刷する画像</h2>
+    <img id="img" alt="印刷する画像">
+    <button type="button" class="primary send" id="send" hidden>印刷へ送る</button>
+    <p class="how" id="how">①画像を長押しして写真に保存<br>②Luck Jingle の写真印刷から選択</p>
+    <p class="note" id="sendNote" role="status"></p>
+    <p class="note" id="sizeNote"></p>
+  </section>
+  <p class="ver" id="ver"></p>
+</main>
+
+<script>
+/* ---- thermalPrint（引き継ぎの部品そのまま。型だけ外した） ---- */
+const THERMAL_WIDTH = 384;
+
+/** 白黒にして PNG に（境目は 128。205 にすると小さい字がつぶれた） */
+function toMonochromePng(canvas) {
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("印刷画像を変換できませんでした");
+  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+  const p = image.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const v = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000 < 128 ? 0 : 255;
+    p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255;
+  }
+  context.putImageData(image, 0, 0);
+  return canvas.toDataURL("image/png");
+}
+
+/** 最後の行の下で紙を切る（紙を無駄にしない） */
+function trimPrintCanvas(canvas, y) {
+  const height = Math.min(canvas.height, Math.ceil(y));
+  if (height >= canvas.height) return canvas;
+  const out = document.createElement("canvas");
+  out.width = canvas.width; out.height = height;
+  out.getContext("2d")?.drawImage(canvas, 0, 0);
+  return out;
+}
+
+/* ---- 描く ---- */
+const FONT = '-apple-system, "Hiragino Kaku Gothic ProN", sans-serif';
+const PAD = 16;                 // 角を丸く切るので上下左右 16 ドットあける
+const INNER = THERMAL_WIDTH - PAD * 2;
+const DOTS_PER_MM = 8;          // 30mm = 240 ドット
+const MIN_FONT = 14;
+
+const NUM = '"Oswald", ' + FONT;   // 数字と英字ラベル用の縦長の書体
+let FAM = null;
+function setFont(ctx, px, bold) { ctx.font = (FAM ? "700 " : bold ? "800 " : "600 ") + px + "px " + (FAM || FONT); }
+
+/** 幅に入るまで字を小さくし、14px でも入らなければ末尾を … にする */
+function fitText(ctx, text, px, bold, maxW) {
+  let f = px;
+  setFont(ctx, f, bold);
+  while (f > MIN_FONT && ctx.measureText(text).width > maxW) { f -= 1; setFont(ctx, f, bold); }
+  let t = text;
+  while (t.length > 1 && ctx.measureText(t).width > maxW) { t = t.slice(0, -2) + "…"; }
+  return { f, t };
+}
+
+function newCanvas(h) {
+  const c = document.createElement("canvas");
+  c.width = THERMAL_WIDTH; c.height = Math.max(1, Math.round(h));
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  return { c, ctx };
+}
+
+function drawBand(ctx, y, h, text, px) {
+  ctx.fillStyle = "#000"; ctx.fillRect(PAD, y, INNER, h);
+  const r = fitText(ctx, text, px, true, INNER - 16);
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(r.t, THERMAL_WIDTH / 2, y + h / 2 + 1);
+}
+
+function dashedLine(ctx, y) {
+  ctx.save(); ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+  ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(THERMAL_WIDTH, y); ctx.stroke(); ctx.restore();
+}
+
+/* ---- ビスのラベル（売り場の袋と同じ並び：絵 → 太さの図形 → × 長さ） ---- */
+function sizeText(d) {
+  if (d.dia && d.len) return d.dia + " × " + d.len + "mm";
+  if (d.len) return d.len + "mm";
+  if (d.dia) return d.dia + "mm";
+  return "";
+}
+
+const BASE_H = 240;
+
+function polygon(ctx, cx, cy, r, n, rot) {
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const a = rot + i * 2 * Math.PI / n;
+    ctx[i ? "lineTo" : "moveTo"](cx + r * Math.cos(a), cy + r * Math.sin(a));
+  }
+  ctx.closePath();
+}
+
+/** 太さを図形で見分ける：◆3未満 ●3 五角形3.3〜3.5 ■3.8〜4 六角形4.2以上 */
+function drawDiaShape(ctx, cx, cy, r, dia) {
+  const v = parseFloat(String(dia).replace(",", "."));
+  ctx.fillStyle = "#000";
+  let maxW = r * 1.3;
+  if (!isFinite(v) || (v >= 2.9 && v < 3.2)) { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); }
+  else if (v < 2.9) { polygon(ctx, cx, cy, r * 1.12, 4, -Math.PI / 2); ctx.fill(); maxW = r; }
+  else if (v < 3.6) { polygon(ctx, cx, cy, r * 1.08, 5, -Math.PI / 2); ctx.fill(); maxW = r * 1.2; }
+  else if (v < 4.1) { ctx.fillRect(cx - r * 0.92, cy - r * 0.92, r * 1.84, r * 1.84); maxW = r * 1.5; }
+  else { polygon(ctx, cx, cy, r * 1.08, 6, 0); ctx.fill(); maxW = r * 1.4; }
+  const t = fitText(ctx, String(dia), 40, true, maxW);
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(t.t, cx, cy + 2);
+}
+
+/** ビスの絵。頭の形で描き分け、黒・ブロンズは塗りつぶし、ほかは白抜き */
+function drawScrew(ctx, x, y, w, h, head, fill, stroke, opt) {
+  opt = opt || {};
+  const cx = x + w / 2, sw = w * 0.17, hd = head || "";
+  ctx.lineWidth = w < 26 ? 2 : 3; ctx.lineJoin = "round"; ctx.setLineDash([]);
+  ctx.strokeStyle = stroke; ctx.fillStyle = fill;
+  let hh, hw, hex = false;
+  ctx.beginPath();
+  if (opt.nail) {
+    hh = 6; hw = w * 0.5; ctx.rect(cx - hw, y, hw * 2, hh);
+  } else if (/トラス/.test(hd)) {
+    hw = Math.min(w * 0.62, 26); hh = w * 0.4;
+    ctx.moveTo(cx - hw, y + hh); ctx.bezierCurveTo(cx - hw, y - hh * 0.35, cx + hw, y - hh * 0.35, cx + hw, y + hh); ctx.closePath();
+  } else if (/なべ|鍋|丸/.test(hd)) {
+    hw = w * 0.42; hh = w * 0.5; const r = Math.min(hw, hh) * 0.75;
+    ctx.moveTo(cx - hw, y + hh); ctx.lineTo(cx - hw, y + r); ctx.quadraticCurveTo(cx - hw, y, cx - hw + r, y);
+    ctx.lineTo(cx + hw - r, y); ctx.quadraticCurveTo(cx + hw, y, cx + hw, y + r); ctx.lineTo(cx + hw, y + hh); ctx.closePath();
+  } else if (/六角/.test(hd)) {
+    hex = true; hw = w * 0.36; hh = w * 0.6; const fw = Math.min(w * 0.56, 26);
+    ctx.rect(cx - hw, y, hw * 2, hh - 5); ctx.rect(cx - fw, y + hh - 5, fw * 2, 5);
+  } else if (/ラッパ/.test(hd)) {
+    hw = w * 0.5; hh = w * 0.75;
+    ctx.moveTo(cx - hw, y); ctx.lineTo(cx + hw, y); ctx.quadraticCurveTo(cx + sw, y + hh * 0.25, cx + sw, y + hh);
+    ctx.lineTo(cx - sw, y + hh); ctx.quadraticCurveTo(cx - sw, y + hh * 0.25, cx - hw, y); ctx.closePath();
+  } else {
+    hw = w * 0.5; hh = w * 0.42;
+    ctx.moveTo(cx - hw, y); ctx.lineTo(cx + hw, y); ctx.lineTo(cx + sw, y + hh); ctx.lineTo(cx - sw, y + hh); ctx.closePath();
+  }
+  ctx.fill(); ctx.stroke();
+  if (hex) {
+    ctx.beginPath();
+    ctx.moveTo(cx - hw * 0.4, y); ctx.lineTo(cx - hw * 0.4, y + hh - 5);
+    ctx.moveTo(cx + hw * 0.4, y); ctx.lineTo(cx + hw * 0.4, y + hh - 5);
+    ctx.stroke();
+  }
+  const top = y + hh, end = y + h;
+  const tipLen = opt.blunt ? 0 : w * 0.4;
+  const tipStart = end - tipLen, step = opt.blunt ? 5 : Math.max(5, Math.min(8, w * 0.22)),
+    tooth = opt.nail ? 0 : (opt.blunt ? 3 : Math.max(3, Math.min(6, w * 0.16)));
+  ctx.beginPath(); ctx.moveTo(cx - sw, top); ctx.lineTo(cx + sw, top);
+  let yy = top + (tooth ? 4 : 0);
+  ctx.lineTo(cx + sw, yy);
+  if (tooth) { while (yy + step <= tipStart) { ctx.lineTo(cx + sw + tooth, yy + step * 0.35); ctx.lineTo(cx + sw, yy + step); yy += step; } }
+  else { yy = tipStart; ctx.lineTo(cx + sw, yy); }
+  if (opt.blunt) { ctx.lineTo(cx + sw, end); ctx.lineTo(cx - sw, end); } else { ctx.lineTo(cx, end); }
+  ctx.lineTo(cx - sw, yy);
+  if (tooth) { while (yy - step >= top + 4) { ctx.lineTo(cx - sw - tooth, yy - step * 0.65); ctx.lineTo(cx - sw, yy - step); yy -= step; } }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+
+/** 頭を真上から見た図の中に太さを入れる。なべ・トラスは輪つき、六角は六角形。黒いビスは黒く塗って白抜き */
+function drawHeadTop(ctx, cx, cy, r, head, dark, dia) {
+  const hd = head || "", fg = dark ? "#fff" : "#000";
+  ctx.lineWidth = 3; ctx.strokeStyle = "#000"; ctx.fillStyle = dark ? "#000" : "#fff"; ctx.setLineDash([]);
+  let inner = r * 0.82;
+  if (/六角/.test(hd)) {
+    polygon(ctx, cx, cy, r, 6, 0); ctx.fill(); ctx.stroke(); inner = r * 0.7;
+  } else {
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (/トラス|なべ|鍋|丸/.test(hd)) {
+      const k = /トラス/.test(hd) ? 0.84 : 0.76;
+      ctx.strokeStyle = fg; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r * k, 0, Math.PI * 2); ctx.stroke();
+      inner = r * k * 0.86;
+    }
+  }
+  if (dia) {
+    FAM = NUM;
+    const t = fitText(ctx, String(dia), Math.round(r * 1.05), true, inner * 1.5);
+    ctx.fillStyle = fg; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(t.t, cx, cy + 1);
+    FAM = null;
+  }
+}
+
+/** ラベルの図面デザイン。原点から 幅 Wd × 高さ 240 の中に描く。ビスは 1mm = 5 の縮尺 */
+const MM = 5, LONG_OVER = 65, LAND = 1.6;
+function designWidth(d) {
+  const lv = parseFloat(d.len);
+  return isFinite(lv) && lv > LONG_OVER ? Math.max(THERMAL_WIDTH, Math.round(lv * MM + 48)) : THERMAL_WIDTH;
+}
+function drawLabelDesign(ctx, d, Wd) {
+  const X0 = 10, X1 = Wd - 11, Y0 = 10, Y1 = 229, YA = 52, YM = 116, YB = 186, XM = 112;
+  ctx.textBaseline = "middle"; ctx.strokeStyle = "#000"; ctx.fillStyle = "#000"; ctx.setLineDash([]); ctx.lineJoin = "miter";
+  function line(x1, y1, x2, y2, w) { ctx.strokeStyle = "#000"; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+  function txt(t, x, y, px, maxW, align, num) {
+    FAM = num ? NUM : null;
+    const r = fitText(ctx, String(t), px, true, maxW);
+    ctx.fillStyle = "#000"; ctx.textAlign = align || "left"; ctx.fillText(r.t, x, y);
+    const w = ctx.measureText(r.t).width; FAM = null; return w;
+  }
+
+  ctx.lineWidth = 3; ctx.strokeRect(X0 + 1, Y0 + 1, X1 - X0 - 2, Y1 - Y0 - 2);
+  line(X0, YA, X1, YA, 2); line(X0, YM, X1, YM, 2); line(X0, YB, X1, YB, 2); line(XM, YM, XM, YB, 2);
+  let tx = X1 - 10;
+  if (d.bit) { const bx = X1 - 83; line(bx, Y0, bx, YA, 2); txt("＋" + d.bit, (bx + X1) / 2, 32, 20, 70, "center"); tx = bx - 8; }
+  txt(d.type || "ビス", 20, 32, 25, tx - 20);
+
+  // ビスの段：長さも太さも同じ縮尺。下端に 10mm きざみの目盛り
+  const sx = X0 + 14, full = X1 - X0 - 28;
+  const dv = parseFloat(d.dia), lv = parseFloat(d.len);
+  const sl = Math.min(full, Math.max(16, (isFinite(lv) ? lv : 30) * MM));
+  const th = Math.min(40, Math.max(20, (isFinite(dv) ? dv : 3.8) * 2 * MM), Math.max(12, sl * 0.9));
+  const dy = 66, cy = 91;
+  for (let m = 0; m * MM <= full; m += 10) line(sx + m * MM, YM - (m % 50 === 0 ? 9 : 5), sx + m * MM, YM, 2);
+  line(sx, dy, sx + sl, dy, 2); line(sx, dy - 7, sx, dy + 9, 2); line(sx + sl, dy - 7, sx + sl, dy + 9, 2);
+  if (sl > 30) {
+    ctx.fillStyle = "#000"; ctx.beginPath(); ctx.moveTo(sx, dy); ctx.lineTo(sx + 8, dy - 4); ctx.lineTo(sx + 8, dy + 4); ctx.closePath();
+    ctx.moveTo(sx + sl, dy); ctx.lineTo(sx + sl - 8, dy - 4); ctx.lineTo(sx + sl - 8, dy + 4); ctx.closePath(); ctx.fill();
+  }
+  if (d.len) {
+    const out = sx + sl + 8 <= X1 - 70;
+    if (out) txt(d.len + " mm", sx + sl + 8, dy, 14, 70, "left", true);
+    else txt(d.len + " mm", sx + sl / 2, dy - 9, 14, 70, "center", true);
+  }
+  ctx.save();
+  ctx.translate(sx, cy); ctx.rotate(-Math.PI / 2);
+  drawScrew(ctx, -th / 2, 0, th, sl, d.head, /黒|ブロンズ|茶/.test(d.material || "") ? "#000" : "#fff", "#000",
+    { blunt: /小ネジ|ボルト/.test(d.type || ""), nail: /釘/.test(d.type || "") });
+  ctx.restore();
+
+  // 太さ（頭を上から見た図の中）と長さ
+  txt("DIA", X0 + 10, YM + 11, 10, 40, "left", true);
+  const hr = /トラス/.test(d.head || "") ? 26 : 24;
+  drawHeadTop(ctx, (X0 + XM) / 2 + 6, (YM + YB) / 2 + 3, hr, d.head, /黒|ブロンズ|茶/.test(d.material || ""), d.dia);
+  ctx.fillStyle = "#000";
+  const lx = XM + 14;
+  txt("LENGTH", lx, YM + 11, 10, 60, "left", true);
+  if (d.memo) txt(d.memo, X1 - 10, YM + 13, 14, X1 - lx - 70, "right");
+  if (d.len) {
+    FAM = NUM;
+    const r = fitText(ctx, String(d.len), 60, true, X1 - lx - 50);
+    ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ctx.fillText(r.t, lx, YB - 9);
+    const lw = ctx.measureText(r.t).width;
+    setFont(ctx, 18, true); ctx.fillText("mm", lx + lw + 6, YB - 9);
+    FAM = null; ctx.textBaseline = "middle";
+  }
+
+  const cells = [["MAT", d.material], ["USE", d.use], ["HEAD", d.head]];
+  const cw = (X1 - X0) / 3;
+  cells.forEach((c, i) => {
+    const x = X0 + cw * i;
+    if (i) line(x, YB, x, Y1, 2);
+    txt(c[0], x + 10, 197, 10, cw - 16, "left", true);
+    if (c[1]) txt(c[1], x + 10, 215, 18, cw - 18);
+  });
+}
+
+/** シンプルなデザイン：左に頭を上から見た黒い丸（白抜きの＋）、右に太い字。幅 384 × 高さ 240 */
+function drawSimpleDesign(ctx, d) {
+  const W = THERMAL_WIDTH, r = 78, cx = 14 + r, cy = BASE_H / 2, hd = d.head || "", ty = d.type || "";
+  ctx.setLineDash([]); ctx.fillStyle = "#000";
+  if (/六角/.test(hd)) { polygon(ctx, cx, cy, r * 1.1, 6, 0); ctx.fill(); }
+  else { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); }
+  ctx.strokeStyle = "#fff"; ctx.fillStyle = "#fff";
+  if (/トラス|なべ|鍋|丸/.test(hd)) { ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2); ctx.stroke(); }
+  if (!/釘/.test(ty) && d.bit) {
+    // ＋の溝。番手が大きいほど太く長く
+    const k = /1/.test(d.bit) ? 0.8 : /3/.test(d.bit) ? 1.15 : 1, a = r * 0.56 * k, t = r * 0.2 * k;
+    ctx.fillRect(cx - a, cy - t / 2, a * 2, t); ctx.fillRect(cx - t / 2, cy - a, t, a * 2);
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.PI / 4); ctx.fillRect(-t * 0.8, -t * 0.8, t * 1.6, t * 1.6); ctx.restore();
+  }
+  const tx = cx + r + 16, tw = W - tx - 12;
+  ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  let r1 = fitText(ctx, ty || "ビス", 34, true, tw); ctx.fillText(r1.t, tx, 44);
+  const size = d.dia && d.len ? d.dia + "×" + d.len : (d.len || d.dia || "");
+  if (size) {
+    FAM = NUM;
+    const s = fitText(ctx, size, 70, true, tw - 34); ctx.textBaseline = "alphabetic"; ctx.fillText(s.t, tx, 136);
+    const sw = ctx.measureText(s.t).width;
+    setFont(ctx, 20, true); ctx.fillText("mm", tx + sw + 5, 136);
+    FAM = null; ctx.textBaseline = "middle";
+  }
+  ctx.fillRect(tx, 150, tw, 3);
+  const l1 = [d.head, d.material].filter(Boolean).join("・");
+  const l2 = [d.use, d.bit ? "＋" + d.bit : ""].filter(Boolean).join("・");
+  // メモがあるときは 3 行に詰める
+  const rows = d.memo ? [[l1, 20, true, 170], [l2, 17, false, 194], [d.memo, 17, true, 217]]
+                      : [[l1, 22, true, 176], [l2, 18, false, 206]];
+  rows.forEach(w => { if (w[0]) { r1 = fitText(ctx, w[0], w[1], w[2], tw); ctx.fillText(r1.t, tx, w[3]); } });
+}
+
+/** ふつうの向きの 1 枚。低い紙では全体を縮める */
+function drawLabel(ctx, y0, d, H) {
+  const s = Math.min(1, H / BASE_H);
+  ctx.save();
+  ctx.translate(THERMAL_WIDTH * (1 - s) / 2, y0 + (H - BASE_H * s) / 2); ctx.scale(s, s);
+  if (style === "simple") drawSimpleDesign(ctx, d); else drawLabelDesign(ctx, d, THERMAL_WIDTH);
+  ctx.restore();
+}
+
+function renderLabel(d, paper) {
+  const copies = paper.copies, Wd = style === "simple" ? THERMAL_WIDTH : designWidth(d);
+  if (Wd > THERMAL_WIDTH) {
+    // 65mm より長いビス：ラベルを 90 度回し、紙の送り方向に長く印刷する（ビスはほぼ実寸）
+    const Hd = Math.round(Wd * LAND);
+    const { c, ctx } = newCanvas(Hd * copies);
+    for (let i = 0; i < copies; i++) {
+      ctx.save();
+      ctx.translate(THERMAL_WIDTH, i * Hd); ctx.rotate(Math.PI / 2); ctx.scale(LAND, LAND);
+      drawLabelDesign(ctx, d, Wd);
+      ctx.restore();
+      if (i > 0) dashedLine(ctx, i * Hd);
+    }
+    return c;
+  }
+  if (paper.mode === "cut") {
+    const H = Math.round(paper.labelH * DOTS_PER_MM), G = Math.round(paper.gap * DOTS_PER_MM);
+    const { c, ctx } = newCanvas(H * copies + G * (copies - 1));
+    for (let i = 0; i < copies; i++) drawLabel(ctx, i * (H + G), d, H);
+    return c;
+  }
+  const { c, ctx } = newCanvas(BASE_H * copies);
+  for (let i = 0; i < copies; i++) {
+    drawLabel(ctx, i * BASE_H, d, BASE_H);
+    if (i > 0) dashedLine(ctx, i * BASE_H);
+  }
+  return c;
+}
+
+/* ---- 買い出しリスト ---- */
+const ROW_H = 36, BAND_H = 40;
+
+function drawShopRow(ctx, y, it) {
+  const mid = y + ROW_H / 2;
+  ctx.strokeStyle = "#000"; ctx.lineWidth = 2; ctx.setLineDash([]);
+  ctx.strokeRect(PAD + 1, mid - 10, 20, 20);
+  ctx.fillStyle = "#000"; ctx.textBaseline = "middle";
+  let qw = 0;
+  if (it.qty) {
+    const q = fitText(ctx, it.qty, 20, true, 130);
+    qw = ctx.measureText(q.t).width + 10;
+    ctx.textAlign = "right"; ctx.fillText(q.t, THERMAL_WIDTH - PAD, mid);
+  }
+  const r = fitText(ctx, it.name, 22, true, INNER - 30 - qw);
+  ctx.textAlign = "left"; ctx.fillText(r.t, PAD + 30, mid);
+}
+
+function shopTitle(page, pages) {
+  const t = new Date();
+  return "買い出し " + (t.getMonth() + 1) + "/" + t.getDate() + (pages > 1 ? "  " + page + "/" + pages : "");
+}
+
+function renderShop(items, paper) {
+  const list = items.length ? items : [{ name: "（リストは空です）", qty: "" }];
+  if (paper.mode === "cut") {
+    const H = Math.round(paper.labelH * DOTS_PER_MM), G = Math.round(paper.gap * DOTS_PER_MM);
+    const per = Math.max(1, Math.floor((H - PAD * 2 - BAND_H - 4) / ROW_H));
+    const pages = Math.ceil(list.length / per);
+    const { c, ctx } = newCanvas(H * pages + G * (pages - 1));
+    for (let p = 0; p < pages; p++) {
+      const y0 = p * (H + G);
+      drawBand(ctx, y0 + PAD, BAND_H, shopTitle(p + 1, pages), 22);
+      list.slice(p * per, (p + 1) * per).forEach((it, i) => drawShopRow(ctx, y0 + PAD + BAND_H + 4 + i * ROW_H, it));
+    }
+    return c;
+  }
+  const { c, ctx } = newCanvas(PAD + BAND_H + 8 + list.length * ROW_H + 40);
+  drawBand(ctx, PAD, BAND_H, shopTitle(1, 1), 22);
+  let y = PAD + BAND_H + 8;
+  list.forEach(it => { drawShopRow(ctx, y, it); y += ROW_H; });
+  return trimPrintCanvas(c, y + 24);
+}
+
+/* ---- 画面 ---- */
+const $ = id => document.getElementById(id);
+const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
+const KEY = "bisu-label-v1";
+const VERSION = "2026-12-03b";
+let mode = "roll", tab = "label", style = "draw", favs = [], shop = [];
+function setStyle(s) {
+  style = s === "simple" ? "simple" : "draw";
+  $("styleDraw").setAttribute("aria-pressed", String(style === "draw"));
+  $("styleSimple").setAttribute("aria-pressed", String(style === "simple"));
+  $("drawNote").hidden = style !== "draw";
+}
+
+/* ---- 「印刷へ送る」: iPhone の共有の画面に、ラベルの画像を渡す ---- */
+let shareFile = null;
+function pngFile(dataUrl, name) {
+  const bin = atob(dataUrl.split(",")[1]);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new File([bytes], name, { type: "image/png" });
+}
+function canShareFiles() {
+  try {
+    return !!(navigator.share && navigator.canShare &&
+      navigator.canShare({ files: [new File([new Uint8Array(1)], "t.png", { type: "image/png" })] }));
+  } catch (e) { return false; }
+}
+const CAN_SHARE = canShareFiles();
+
+function num(v, def, min, max) {
+  const n = parseFloat(String(v).replace(",", "."));
+  if (!isFinite(n)) return def;
+  return Math.min(max, Math.max(min, n));
+}
+function today() {
+  const t = new Date();
+  return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0");
+}
+function readForm() { const d = {}; FIELDS.forEach(f => d[f] = $(f).value.trim()); return d; }
+function readPaper() {
+  return { mode, labelH: num($("labelH").value, 30, 15, 120), gap: num($("gap").value, 0, 0, 10),
+           copies: Math.round(num($("copies").value, 1, 1, 20)) };
+}
+function update() {
+  try {
+    const paper = readPaper();
+    const c = tab === "shop" ? renderShop(shop, paper) : renderLabel(readForm(), paper);
+    const w = c.width, h = c.height;
+    const url = toMonochromePng(c);
+    $("img").src = url;
+    // 押したその場で共有を呼べるように、画像のファイルを先に作っておく
+    shareFile = CAN_SHARE ? pngFile(url, tab === "shop" ? "diy-kaidashi.png" : "diy-label.png") : null;
+    $("sizeNote").textContent = "画像の大きさ：" + w + " × " + h + " ドット（縦 約 " + Math.round(h / DOTS_PER_MM) + "mm）";
+  } catch (e) {
+    shareFile = null;
+    $("sizeNote").textContent = "画像を作れませんでした。ページを開き直してください。";
+  }
+  save();
+}
+function send() {
+  const note = $("sendNote");
+  note.textContent = "";
+  if (!shareFile) { note.textContent = "画像がまだありません。"; return; }
+  let p;
+  try { p = navigator.share({ files: [shareFile] }); } catch (e) { p = Promise.reject(e); }
+  p.catch(e => {
+    if (e && e.name === "AbortError") return;        // 共有の画面を閉じただけ
+    note.textContent = "共有の画面を開けませんでした。画像を長押しして、写真に保存してください。";
+  });
+}
+function setMode(m) {
+  mode = m;
+  $("modeCut").setAttribute("aria-pressed", String(m === "cut"));
+  $("modeRoll").setAttribute("aria-pressed", String(m === "roll"));
+  $("cutGrid").hidden = m !== "cut";
+}
+function setTab(t) {
+  tab = t;
+  $("tabLabel").setAttribute("aria-pressed", String(t === "label"));
+  $("tabShop").setAttribute("aria-pressed", String(t === "shop"));
+  $("viewLabel").hidden = t !== "label";
+  $("viewShop").hidden = t !== "shop";
+}
+function setSel(id, v) {
+  const sel = $(id); v = v || "";
+  if (!Array.from(sel.options).some(o => o.value === v)) sel.add(new Option(v, v));
+  sel.value = v;
+}
+function setType(v) { if (v) setSel("type", v); }
+function favName(d) { return [d.type, sizeText(d), d.head, d.material].filter(Boolean).join(" "); }
+
+function mkBtn(text, cls, fn, aria) {
+  const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = text;
+  if (aria) b.setAttribute("aria-label", aria);
+  b.addEventListener("click", fn); return b;
+}
+function drawFavs() {
+  const box = $("favs"); box.textContent = "";
+  favs.forEach((d, i) => {
+    const name = favName(d) || "ビス";
+    const row = document.createElement("div"); row.className = "row";
+    row.append(
+      mkBtn(name, "use primary", () => {
+        $("memo").value = d.memo || "";
+        setSel("dia", d.dia); setSel("head", d.head); setSel("use", d.use); setSel("bit", d.bit === undefined ? "2番" : d.bit);
+        setSel("len", d.len);
+        setSel("material", d.material);
+        setType(d.type);
+        update();
+        $("out").scrollIntoView({ behavior: "smooth", block: "start" });
+      }),
+      mkBtn("削除", "del", () => { favs.splice(i, 1); drawFavs(); save(); }, name + " を削除")
+    );
+    box.append(row);
+  });
+  $("favEmpty").hidden = favs.length > 0;
+}
+function drawShop() {
+  const box = $("shopRows"); box.textContent = "";
+  shop.forEach((it, i) => {
+    const row = document.createElement("div"); row.className = "row";
+    const txt = document.createElement("div"); txt.className = "item";
+    const b = document.createElement("b"); b.textContent = it.name; txt.append(b);
+    if (it.qty) { const s = document.createElement("span"); s.textContent = it.qty; txt.append(s); }
+    row.append(txt, mkBtn("削除", "del", () => { shop.splice(i, 1); drawShop(); update(); }, it.name + " を削除"));
+    box.append(row);
+  });
+  $("shopEmpty").hidden = shop.length > 0;
+  $("shopClear").hidden = shop.length === 0;
+}
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ favs, shop, mode, tab, style, labelH: $("labelH").value, gap: $("gap").value }));
+  } catch (e) { /* 保存できない環境でもそのまま使える */ }
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (s && Array.isArray(s.favs)) {
+      favs = s.favs;
+      if (s.style) style = s.style;
+      if (Array.isArray(s.shop)) shop = s.shop;
+      if (s.labelH) $("labelH").value = s.labelH;
+      if (s.gap) $("gap").value = s.gap;
+      return;
+    }
+  } catch (e) { /* 下の初期値を使う */ }
+  favs = [
+    { type: "コーススレッド", dia: "3.8", len: "32", head: "ラッパ", material: "ユニクロ", memo: "" },
+    { type: "スリムビス", dia: "3.3", len: "45", head: "皿", material: "ユニクロ", memo: "" },
+    { type: "極細ビス", dia: "2.6", len: "25", head: "皿", material: "クロメート", memo: "細工用" }
+  ];
+}
+
+load();
+setMode(mode); setTab(tab); setStyle(style);
+$("styleDraw").addEventListener("click", () => { setStyle("draw"); update(); });
+$("styleSimple").addEventListener("click", () => { setStyle("simple"); update(); });
+setType("コーススレッド"); setSel("dia", "3.8"); setSel("len", "32");
+setSel("head", "皿"); setSel("material", "ユニクロ");
+$("memo").value = "";
+drawFavs(); drawShop();
+FIELDS.concat(["labelH", "gap", "copies"]).forEach(id => $(id).addEventListener("input", update));
+$("type").addEventListener("change", () => {
+  const t = $("type").value;
+  const h = /トラス/.test(t) ? "トラス" : /なべ/.test(t) ? "なべ" : /コーススレッド/.test(t) ? "ラッパ"
+    : /皿|スリム|極細|木ネジ/.test(t) ? "皿" : /ボルト/.test(t) ? "六角" : null;
+  if (h) setSel("head", h);
+  const u = /タッピング/.test(t) ? "薄鉄板・木材用" : /コーススレッド|スリム|極細|木ネジ/.test(t) ? "木材用" : /ドリル/.test(t) ? "鉄板用" : null;
+  if (u) setSel("use", u);
+  setSel("bit", /極細/.test(t) ? "1番" : /釘/.test(t) ? "" : "2番");
+  update();
+});
+$("modeCut").addEventListener("click", () => { setMode("cut"); update(); });
+$("modeRoll").addEventListener("click", () => { setMode("roll"); update(); });
+$("tabLabel").addEventListener("click", () => { setTab("label"); drawFavs(); update(); });
+$("tabShop").addEventListener("click", () => { setTab("shop"); update(); });
+$("saveFav").addEventListener("click", () => {
+  const d = readForm();
+  const name = favName(d);
+  const i = favs.findIndex(f => favName(f) === name);
+  if (i >= 0) favs[i] = d; else favs.unshift(d);
+  drawFavs(); save();
+  $("saveFav").textContent = "保存しました";
+  setTimeout(() => { $("saveFav").textContent = "よく使うビスに保存"; }, 1500);
+});
+function addShop() {
+  const name = $("shopName").value.trim();
+  if (!name) { $("shopName").focus(); return; }
+  shop.push({ name, qty: $("shopQty").value.trim() });
+  $("shopName").value = ""; $("shopQty").value = "";
+  drawShop(); update(); $("shopName").focus();
+}
+$("shopAdd").addEventListener("click", addShop);
+["shopName", "shopQty"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") addShop(); }));
+$("shopClear").addEventListener("click", () => { shop = []; drawShop(); update(); });
+
+/* ---- Web アプリとしての部分 ---- */
+if (CAN_SHARE) {
+  $("send").hidden = false;
+  $("send").addEventListener("click", send);
+  $("how").replaceChildren("①「印刷へ送る」→「画像を保存」", document.createElement("br"), "②Luck Jingle の写真印刷から選択");
+}
+$("ver").textContent = "版 " + VERSION;
+(function installHint() {
+  const standalone = navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  let closed = false;
+  try { closed = localStorage.getItem(KEY + "-hint") === "1"; } catch (e) { /* 保存できなくても動く */ }
+  if (ios && !standalone && !closed) $("install").hidden = false;
+  $("installClose").addEventListener("click", () => {
+    $("install").hidden = true;
+    try { localStorage.setItem(KEY + "-hint", "1"); } catch (e) { /* 同上 */ }
+  });
+})();
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
+update();
+if (document.fonts && document.fonts.load) document.fonts.load('700 80px "Oswald"').then(update).catch(() => {});
+</script>
+</body>
+</html>

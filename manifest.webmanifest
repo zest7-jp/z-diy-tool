@@ -1,6 +1,6 @@
 {
-  "name": "DIY 支援ツール",
-  "short_name": "DIYツール",
+  "name": "Z DIY TOOL",
+  "short_name": "Z DIY TOOL",
   "description": "ビスのラベルと買い出しリストを、サーマルプリンター用の画像にする",
   "lang": "ja",
   "start_url": "./",

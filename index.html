@@ -374,6 +374,14 @@ function labelTxt(ctx, color, t, x, y, px, maxW, align, num) {
   ctx.fillStyle = color; ctx.textAlign = align || "left"; ctx.fillText(r.t, x, y);
   const w = ctx.measureText(r.t).width; FAM = null; return w;
 }
+/** ビットの番手を目立たせる札（黒い角丸に白い字） */
+function bitBadge(ctx, cx, cy, w, h, text, px) {
+  const r = 6, x = cx - w / 2, y = cy - h / 2;
+  ctx.fillStyle = "#000"; ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); ctx.fill();
+  ctx.textBaseline = "middle"; labelTxt(ctx, "#fff", text, cx, cy + 1, px, w - 8, "center");
+  ctx.fillStyle = "#000";
+}
 function screwOpt(d) { return { blunt: /小ネジ|ボルト/.test(d.type || ""), nail: /釘/.test(d.type || "") }; }
 
 /** 横のラベル（幅 Wd × 高さ 240）。上から：種類 → 長さ・太さ・ビット（黒地に白）→ ビスの絵（実寸）→ 目盛り → 材質など */
@@ -399,7 +407,6 @@ function drawLabelDesign(ctx, d, Wd) {
     ctx.fillText(r.t, X0 + 10, YA - 8);
     const lw = ctx.measureText(r.t).width;
     setFont(ctx, 20, true); ctx.fillText("mm", X0 + 10 + lw + 6, YA - 8);
-    setFont(ctx, 10, true); ctx.fillText("LENGTH", X0 + 10 + lw + 7, YA - 32);
     FAM = null; ctx.textBaseline = "middle";
   }
 
@@ -407,9 +414,8 @@ function drawLabelDesign(ctx, d, Wd) {
   const mr = 29, mcx = XD + 10 + mr, mcy = (YT + YA) / 2 + 2, nx = mcx + mr + 10, nw = X1 - 8 - nx;
   drawHeadIcon(ctx, mcx, mcy, mr, d);
   ctx.textBaseline = "middle";
-  txt(K, "DIA", nx, YT + 12, 10, 40, "left", true);
-  if (d.dia) txt(K, d.dia, nx, mcy - (d.bit ? 4 : 0), 42, nw, "left", true);
-  if (d.bit) txt(K, "＋" + d.bit, nx, YA - 14, 21, nw);
+  if (d.dia) txt(K, d.dia, nx, d.bit ? YT + 26 : mcy, d.bit ? 36 : 44, nw, "left", true);
+  if (d.bit) bitBadge(ctx, nx + nw / 2, YA - 20, nw + 6, 30, "＋" + d.bit, 23);
 
   // ビスの絵：実寸
   const sx = X0 + 7, full = X1 - 4 - sx;
@@ -474,7 +480,6 @@ function drawLabelTall(ctx, d) {
 
   // 左：長さ（いちばん大きく）
   const yc = (YT + YB) / 2, lx = (X0 + CL) / 2;
-  txt(K, "LENGTH", lx, yc - 66, 11, 80, "center", true);
   FAM = NUM;
   const r = fitText(ctx, String(d.len), 108, true, CL - X0 - 14);
   ctx.fillStyle = K; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillText(r.t, lx + 1, yc + 36);
@@ -485,9 +490,8 @@ function drawLabelTall(ctx, d) {
   const rx = (RR + X1) / 2 + 1, rw = X1 - RR - 16;
   drawHeadIcon(ctx, rx, yc - 62, 38, d);
   ctx.textBaseline = "middle";
-  txt(K, "DIA", rx, yc - 10, 11, 60, "center", true);
   if (d.dia) txt(K, d.dia, rx, yc + 24, 54, rw, "center", true);
-  if (d.bit) txt(K, "＋" + d.bit, rx, yc + 70, 27, rw, "center");
+  if (d.bit) bitBadge(ctx, rx, yc + 76, rw + 4, 42, "＋" + d.bit, 30);
 
   // 材質・用途・頭の形と、右にメモ
   const ry = (YB + Y1) / 2, rest = [d.material, d.use, d.head].filter(Boolean).join("・");
@@ -596,7 +600,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-03k";
+const VERSION = "2026-12-03n";
 let mode = "roll", tab = "label", favs = [], shop = [];
 
 /* ---- 「印刷へ送る」: iPhone の共有の画面に、ラベルの画像を渡す ---- */

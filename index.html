@@ -105,11 +105,7 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 
     <section aria-labelledby="h-form">
       <h2 id="h-form">ラベルの中身</h2>
-      <div class="seg" role="group" aria-label="ラベルのデザイン">
-        <button type="button" id="styleDraw" aria-pressed="true">図面</button>
-        <button type="button" id="styleSimple" aria-pressed="false">シンプル</button>
-      </div>
-      <p class="note" id="drawNote">ビスの絵は縮尺どおりです。65mm までは横幅に収め、それより長いビスはラベルを横向きにして長く印刷します。</p>
+      <p class="note">ビスの絵は縮尺どおりです。65mm までは横幅に収め、それより長いビスはラベルを横向きにして長く印刷します。</p>
       <div class="grid">
         <label class="full">ビスの種類
           <select id="type"><option>コーススレッド</option><option>スリムビス</option><option>極細ビス</option><option>皿タッピング</option><option>トラスタッピング</option><option>なべタッピング</option><option>木ネジ</option><option>ドリルビス</option><option>小ネジ</option><option>ボルト</option><option>釘</option></select>
@@ -422,10 +418,13 @@ function drawLabelDesign(ctx, d, Wd) {
   ctx.fillStyle = "#000";
   const lx = XM + 14;
   txt("LENGTH", lx, YM + 11, 10, 60, "left", true);
-  if (d.memo) txt(d.memo, X1 - 10, YM + 13, 14, X1 - lx - 70, "right");
+  const ir = 28, icx = X1 - 12 - ir;
+  drawHeadIcon(ctx, icx, (YM + YB) / 2, ir, d);
+  ctx.textBaseline = "middle";
+  if (d.memo) txt(d.memo, icx - ir - 10, YM + 13, 14, icx - ir - 10 - lx - 64, "right");
   if (d.len) {
     FAM = NUM;
-    const r = fitText(ctx, String(d.len), 60, true, X1 - lx - 50);
+    const r = fitText(ctx, String(d.len), 60, true, icx - ir - lx - 46);
     ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
     ctx.fillText(r.t, lx, YB - 9);
     const lw = ctx.measureText(r.t).width;
@@ -443,38 +442,20 @@ function drawLabelDesign(ctx, d, Wd) {
   });
 }
 
-/** シンプルなデザイン：左に頭を上から見た黒い丸（白抜きの＋）、右に太い字。幅 384 × 高さ 240 */
-function drawSimpleDesign(ctx, d) {
-  const W = THERMAL_WIDTH, r = 78, cx = 14 + r, cy = BASE_H / 2, hd = d.head || "", ty = d.type || "";
+/** 頭を上から見た黒い印（白抜きの＋）。六角は六角形、なべ・トラスは輪つき、釘は丸だけ。番手が大きいほど＋が太い */
+function drawHeadIcon(ctx, cx, cy, r, d) {
+  const hd = d.head || "", ty = d.type || "";
   ctx.setLineDash([]); ctx.fillStyle = "#000";
   if (/六角/.test(hd)) { polygon(ctx, cx, cy, r * 1.1, 6, 0); ctx.fill(); }
   else { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); }
   ctx.strokeStyle = "#fff"; ctx.fillStyle = "#fff";
-  if (/トラス|なべ|鍋|丸/.test(hd)) { ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2); ctx.stroke(); }
+  if (/トラス|なべ|鍋|丸/.test(hd)) { ctx.lineWidth = Math.max(2, r * 0.06); ctx.beginPath(); ctx.arc(cx, cy, r * 0.84, 0, Math.PI * 2); ctx.stroke(); }
   if (!/釘/.test(ty) && d.bit) {
-    // ＋の溝。番手が大きいほど太く長く
     const k = /1/.test(d.bit) ? 0.8 : /3/.test(d.bit) ? 1.15 : 1, a = r * 0.56 * k, t = r * 0.2 * k;
     ctx.fillRect(cx - a, cy - t / 2, a * 2, t); ctx.fillRect(cx - t / 2, cy - a, t, a * 2);
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.PI / 4); ctx.fillRect(-t * 0.8, -t * 0.8, t * 1.6, t * 1.6); ctx.restore();
   }
-  const tx = cx + r + 16, tw = W - tx - 12;
-  ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
-  let r1 = fitText(ctx, ty || "ビス", 34, true, tw); ctx.fillText(r1.t, tx, 44);
-  const size = d.dia && d.len ? d.dia + "×" + d.len : (d.len || d.dia || "");
-  if (size) {
-    FAM = NUM;
-    const s = fitText(ctx, size, 70, true, tw - 34); ctx.textBaseline = "alphabetic"; ctx.fillText(s.t, tx, 136);
-    const sw = ctx.measureText(s.t).width;
-    setFont(ctx, 20, true); ctx.fillText("mm", tx + sw + 5, 136);
-    FAM = null; ctx.textBaseline = "middle";
-  }
-  ctx.fillRect(tx, 150, tw, 3);
-  const l1 = [d.head, d.material].filter(Boolean).join("・");
-  const l2 = [d.use, d.bit ? "＋" + d.bit : ""].filter(Boolean).join("・");
-  // メモがあるときは 3 行に詰める
-  const rows = d.memo ? [[l1, 20, true, 170], [l2, 17, false, 194], [d.memo, 17, true, 217]]
-                      : [[l1, 22, true, 176], [l2, 18, false, 206]];
-  rows.forEach(w => { if (w[0]) { r1 = fitText(ctx, w[0], w[1], w[2], tw); ctx.fillText(r1.t, tx, w[3]); } });
+  ctx.fillStyle = "#000"; ctx.strokeStyle = "#000";
 }
 
 /** ふつうの向きの 1 枚。低い紙では全体を縮める */
@@ -482,12 +463,12 @@ function drawLabel(ctx, y0, d, H) {
   const s = Math.min(1, H / BASE_H);
   ctx.save();
   ctx.translate(THERMAL_WIDTH * (1 - s) / 2, y0 + (H - BASE_H * s) / 2); ctx.scale(s, s);
-  if (style === "simple") drawSimpleDesign(ctx, d); else drawLabelDesign(ctx, d, THERMAL_WIDTH);
+  drawLabelDesign(ctx, d, THERMAL_WIDTH);
   ctx.restore();
 }
 
 function renderLabel(d, paper) {
-  const copies = paper.copies, Wd = style === "simple" ? THERMAL_WIDTH : designWidth(d);
+  const copies = paper.copies, Wd = designWidth(d);
   if (Wd > THERMAL_WIDTH) {
     // 65mm より長いビス：ラベルを 90 度回し、紙の送り方向に長く印刷する（ビスはほぼ実寸）
     const Hd = Math.round(Wd * LAND);
@@ -563,14 +544,8 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-03c";
-let mode = "roll", tab = "label", style = "draw", favs = [], shop = [];
-function setStyle(s) {
-  style = s === "simple" ? "simple" : "draw";
-  $("styleDraw").setAttribute("aria-pressed", String(style === "draw"));
-  $("styleSimple").setAttribute("aria-pressed", String(style === "simple"));
-  $("drawNote").hidden = style !== "draw";
-}
+const VERSION = "2026-12-03d";
+let mode = "roll", tab = "label", favs = [], shop = [];
 
 /* ---- 「印刷へ送る」: iPhone の共有の画面に、ラベルの画像を渡す ---- */
 let shareFile = null;
@@ -691,7 +666,7 @@ function drawShop() {
 }
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ favs, shop, mode, tab, style, labelH: $("labelH").value, gap: $("gap").value }));
+    localStorage.setItem(KEY, JSON.stringify({ favs, shop, mode, tab, labelH: $("labelH").value, gap: $("gap").value }));
   } catch (e) { /* 保存できない環境でもそのまま使える */ }
 }
 function load() {
@@ -699,7 +674,6 @@ function load() {
     const s = JSON.parse(localStorage.getItem(KEY) || "null");
     if (s && Array.isArray(s.favs)) {
       favs = s.favs;
-      if (s.style) style = s.style;
       if (Array.isArray(s.shop)) shop = s.shop;
       if (s.labelH) $("labelH").value = s.labelH;
       if (s.gap) $("gap").value = s.gap;
@@ -714,9 +688,7 @@ function load() {
 }
 
 load();
-setMode(mode); setTab(tab); setStyle(style);
-$("styleDraw").addEventListener("click", () => { setStyle("draw"); update(); });
-$("styleSimple").addEventListener("click", () => { setStyle("simple"); update(); });
+setMode(mode); setTab(tab);
 setType("コーススレッド"); setSel("dia", "3.8"); setSel("len", "32");
 setSel("head", "皿"); setSel("material", "ユニクロ");
 $("memo").value = "";

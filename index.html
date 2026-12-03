@@ -79,6 +79,15 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 .hint button{align-self:flex-start}
 .note{margin:0;font-size:13px;color:var(--muted);align-self:flex-start}
 [hidden]{display:none !important}
+/* A4 にまとめて印刷：ふつうのプリンター用。ラベルは幅 48mm の実寸で、紙 1 枚に横 4 枚ずつ並ぶ */
+#sheet{display:none}
+@page{size:A4;margin:7mm}
+@media print{
+  html,body{background:#fff}
+  main{display:none}
+  #sheet{display:block;font-size:0;line-height:0}
+  #sheet img{width:48mm;height:auto;display:inline-block;vertical-align:top;margin:0 .5mm 1.5mm 0;break-inside:avoid;page-break-inside:avoid}
+}
 </style>
 </head>
 <body>
@@ -101,6 +110,8 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
       <h2 id="h-fav">よく使うビス（押すと下に画像が出ます）</h2>
       <div class="rows" id="favs"></div>
       <p class="empty" id="favEmpty" hidden>まだ保存がありません。下で入力して「よく使うビスに保存」を押してください。</p>
+      <button type="button" id="printA4">よく使うビスを A4 の紙にまとめて印刷</button>
+      <p class="note" id="a4Note">ふつうのプリンター用です。倍率 100%（実際のサイズ）で刷ると、ビスの絵と目盛りが実寸になります。ラベルの大きさは感熱紙のときと同じで、短いビスから順に並びます。</p>
     </section>
 
     <section aria-labelledby="h-form">
@@ -136,6 +147,8 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
         </label>
       </div>
       <button type="button" id="saveFav">よく使うビスに保存</button>
+      <button type="button" id="printSet">この種類の全サイズを A4 の紙にまとめて印刷</button>
+      <p class="note" id="setNote" role="status"></p>
     </section>
   </div>
 
@@ -188,6 +201,7 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
   </section>
   <p class="ver" id="ver"></p>
 </main>
+<div id="sheet" aria-hidden="true"></div>
 
 <script>
 /* ---- thermalPrint（引き継ぎの部品そのまま。型だけ外した） ---- */
@@ -332,13 +346,15 @@ function drawScrew(ctx, x, y, w, h, head, fill, stroke, opt) {
   const tipStart = end - tipLen, step = opt.blunt ? 5 : Math.max(5, Math.min(8, w * 0.22)),
     tooth = opt.nail ? 0 : (opt.blunt ? 3 : Math.max(3, Math.min(6, w * 0.16)));
   ctx.beginPath(); ctx.moveTo(cx - sw, top); ctx.lineTo(cx + sw, top);
-  let yy = top + (tooth ? 4 : 0);
+  // スリムビスは、頭に近いところがネジ山のない軸（材を引き寄せて押さえる部分）
+  const th0 = top + 4 + (tooth && opt.shank ? Math.min(opt.shank, Math.max(0, tipStart - top - 24)) : 0);
+  let yy = tooth ? th0 : top;
   ctx.lineTo(cx + sw, yy);
   if (tooth) { while (yy + step <= tipStart) { ctx.lineTo(cx + sw + tooth, yy + step * 0.35); ctx.lineTo(cx + sw, yy + step); yy += step; } }
   else { yy = tipStart; ctx.lineTo(cx + sw, yy); }
   if (opt.blunt) { ctx.lineTo(cx + sw, end); ctx.lineTo(cx - sw, end); } else { ctx.lineTo(cx, end); }
   ctx.lineTo(cx - sw, yy);
-  if (tooth) { while (yy - step >= top + 4) { ctx.lineTo(cx - sw - tooth, yy - step * 0.65); ctx.lineTo(cx - sw, yy - step); yy -= step; } }
+  if (tooth) { while (yy - step >= th0) { ctx.lineTo(cx - sw - tooth, yy - step * 0.65); ctx.lineTo(cx - sw, yy - step); yy -= step; } }
   ctx.closePath(); ctx.fill(); ctx.stroke();
 }
 
@@ -382,7 +398,9 @@ function bitBadge(ctx, cx, cy, w, h, text, px) {
   ctx.textBaseline = "middle"; labelTxt(ctx, "#fff", text, cx, cy + 1, px, w - 8, "center");
   ctx.fillStyle = "#000";
 }
-function screwOpt(d) { return { blunt: /小ネジ|ボルト/.test(d.type || ""), nail: /釘/.test(d.type || "") }; }
+function screwOpt(d) { return { blunt: /小ネジ|ボルト/.test(d.type || ""), nail: /釘/.test(d.type || ""),
+  // 軸の長さは 5〜10mm（長いビスほど長い）。30mm より短いものは全部ネジ山
+  shank: /スリム/.test(d.type || "") && parseFloat(d.len) >= 30 ? Math.round(Math.min(10, Math.max(5, parseFloat(d.len) * 0.15)) * MM) : 0 }; }
 
 /** 横のラベル（幅 Wd × 高さ 240）。上から：種類 → 長さ・太さ・ビット（黒地に白）→ ビスの絵（実寸）→ 目盛り → 材質など */
 function drawLabelDesign(ctx, d, Wd) {
@@ -600,7 +618,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-03n";
+const VERSION = "2026-12-04a";
 let mode = "roll", tab = "label", favs = [], shop = [];
 
 /* ---- 「印刷へ送る」: iPhone の共有の画面に、ラベルの画像を渡す ---- */
@@ -789,6 +807,48 @@ function addShop() {
 $("shopAdd").addEventListener("click", addShop);
 ["shopName", "shopQty"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") addShop(); }));
 $("shopClear").addEventListener("click", () => { shop = []; drawShop(); update(); });
+
+/* ---- A4 にまとめて印刷：よく使うビスを 1 枚ずつ並べて、プリンターの印刷画面を開く ---- */
+/** 種類ごとの、よく売られている大きさ（太さ × 長さ）。75mm 以上はあまり使わないので入れない。袋の表示とちがうものは「よく使うビス」に保存して刷る */
+const SIZE_SETS = {
+  "コーススレッド": [["3.8", [25, 28, 32, 38, 41, 45, 51, 57]], ["4.2", [65]]],
+  "スリムビス": [["3.3", [25, 30, 35, 40, 45, 50]], ["3.8", [55, 65]]],
+  "極細ビス": [["2.6", [16, 20, 25, 30, 35, 40]]],
+  "皿タッピング": [["3", [8, 10, 12, 16, 20]], ["3.5", [12, 16, 20, 25]], ["4", [12, 16, 20, 25, 30]]],
+  "トラスタッピング": [["3", [8, 10, 12, 16]], ["4", [8, 10, 12, 16, 20, 25]]]
+};
+function bitFor(t, dia) { const v = parseFloat(dia); return /釘|ボルト/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番"; }
+function printSet() {
+  const d = readForm(), set = SIZE_SETS[d.type];
+  if (!set) { $("setNote").textContent = "全サイズの表があるのは、コーススレッド・スリムビス・極細ビス・皿タッピング・トラスタッピングです。"; return; }
+  $("setNote").textContent = "";
+  const list = [];
+  set.forEach(([dia, lens]) => lens.forEach(len => list.push(Object.assign({}, d, { dia, len: String(len), bit: bitFor(d.type, dia), memo: "" }))));
+  printA4(list);
+}
+function printA4(list) {
+  const box = $("sheet"); box.textContent = "";
+  if (!Array.isArray(list)) list = favs;
+  if (!list.length) { $("a4Note").textContent = "よく使うビスがまだありません。先に保存してください。"; return; }
+  const n = Math.round(num($("copies").value, 1, 1, 20));
+  const imgs = []; let tall = false;
+  // 短いビスから順に（同じ長さなら細い順）。45mm までの横のラベルが先、長いビスの縦長のラベルがあとに並ぶ
+  const v = x => { const n = parseFloat(x); return isFinite(n) ? n : 9999; };
+  list.slice().sort((a, b) => v(a.len) - v(b.len) || v(a.dia) - v(b.dia)).forEach(d => {
+    const url = renderLabel(Object.assign({ bit: "2番" }, d), { mode: "roll", copies: 1 }).toDataURL("image/png");
+    // 縦長のラベルは新しい段から始める（横のラベルの段にすき間を作らない）
+    if (isLong(d) && !tall && imgs.length) box.append(document.createElement("br"));
+    tall = isLong(d);
+    for (let i = 0; i < n; i++) { const im = new Image(); im.alt = ""; im.src = url; box.append(im); imgs.push(im); }
+  });
+  // 画像の読み込みを待ってから印刷画面を開く（待ちすぎないよう 1.5 秒で打ち切る）
+  let done = false;
+  const go = () => { if (!done) { done = true; window.print(); } };
+  Promise.all(imgs.map(im => im.complete ? null : new Promise(r => { im.onload = im.onerror = r; }))).then(go);
+  setTimeout(go, 1500);
+}
+$("printA4").addEventListener("click", () => printA4(favs));
+$("printSet").addEventListener("click", printSet);
 
 /* ---- Web アプリとしての部分 ---- */
 if (CAN_SHARE) {

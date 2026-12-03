@@ -372,7 +372,8 @@ function designWidth(d) {
   return isFinite(lv) && lv > LONG_OVER ? Math.max(THERMAL_WIDTH, Math.round(lv * MM + 48)) : THERMAL_WIDTH;
 }
 function drawLabelDesign(ctx, d, Wd) {
-  const X0 = 10, X1 = Wd - 11, Y0 = 10, Y1 = 229, YA = 46, YM = 102, YB = 194, XM = 98;
+  // 見る順番：①長さ ②太さ ③ビットの番手 ④種類 → そのあとにビスの絵と材質など
+  const X0 = 10, X1 = Wd - 11, Y0 = 10, Y1 = 229, YA = 112, YB = 154, YC = 200, XD = X1 - 160;
   ctx.textBaseline = "middle"; ctx.strokeStyle = "#000"; ctx.fillStyle = "#000"; ctx.setLineDash([]); ctx.lineJoin = "miter";
   function line(x1, y1, x2, y2, w) { ctx.strokeStyle = "#000"; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
   function txt(t, x, y, px, maxW, align, num) {
@@ -381,65 +382,53 @@ function drawLabelDesign(ctx, d, Wd) {
     ctx.fillStyle = "#000"; ctx.textAlign = align || "left"; ctx.fillText(r.t, x, y);
     const w = ctx.measureText(r.t).width; FAM = null; return w;
   }
+  const dark = /黒|ブロンズ|茶/.test(d.material || "");
 
   ctx.lineWidth = 3; ctx.strokeRect(X0 + 1, Y0 + 1, X1 - X0 - 2, Y1 - Y0 - 2);
-  line(X0, YA, X1, YA, 2); line(X0, YM, X1, YM, 2); line(X0, YB, X1, YB, 2); line(XM, YM, XM, YB, 2);
-  let tx = X1 - 10;
-  if (d.bit) { const bx = X1 - 83; line(bx, Y0, bx, YA, 2); txt("＋" + d.bit, (bx + X1) / 2, 29, 20, 70, "center"); tx = bx - 8; }
-  txt(d.type || "ビス", 20, 29, 24, tx - 20);
+  line(X0, YA, X1, YA, 3); line(X0, YB, X1, YB, 2); line(X0, YC, X1, YC, 2);
+  line(XD, Y0, XD, YA, 2);
 
-  // ビスの段：長さも太さも同じ縮尺。下端に 10mm きざみの目盛り
-  const sx = X0 + 14, full = X1 - X0 - 28;
-  const dv = parseFloat(d.dia), lv = parseFloat(d.len);
-  const sl = Math.min(full, Math.max(16, (isFinite(lv) ? lv : 30) * MM));
-  const th = Math.min(34, Math.max(18, (isFinite(dv) ? dv : 3.8) * 2 * MM), Math.max(12, sl * 0.9));
-  const dy = 58, cy = 80;
-  for (let m = 0; m * MM <= full; m += 10) line(sx + m * MM, YM - (m % 50 === 0 ? 9 : 5), sx + m * MM, YM, 2);
-  line(sx, dy, sx + sl, dy, 2); line(sx, dy - 7, sx, dy + 9, 2); line(sx + sl, dy - 7, sx + sl, dy + 9, 2);
-  if (sl > 30) {
-    ctx.fillStyle = "#000"; ctx.beginPath(); ctx.moveTo(sx, dy); ctx.lineTo(sx + 8, dy - 4); ctx.lineTo(sx + 8, dy + 4); ctx.closePath();
-    ctx.moveTo(sx + sl, dy); ctx.lineTo(sx + sl - 8, dy - 4); ctx.lineTo(sx + sl - 8, dy + 4); ctx.closePath(); ctx.fill();
-  }
-  if (d.len) {
-    const out = sx + sl + 8 <= X1 - 70;
-    if (out) txt(d.len + " mm", sx + sl + 8, dy, 14, 70, "left", true);
-    else txt(d.len + " mm", sx + sl / 2, dy - 9, 14, 70, "center", true);
-  }
-  ctx.save();
-  ctx.translate(sx, cy); ctx.rotate(-Math.PI / 2);
-  drawScrew(ctx, -th / 2, 0, th, sl, d.head, /黒|ブロンズ|茶/.test(d.material || "") ? "#000" : "#fff", "#000",
-    { blunt: /小ネジ|ボルト/.test(d.type || ""), nail: /釘/.test(d.type || "") });
-  ctx.restore();
-
-  // 太さ（頭を上から見た図の中）と長さ
-  txt("DIA", X0 + 10, YM + 11, 10, 40, "left", true);
-  const hr = /トラス/.test(d.head || "") ? 30 : 28;
-  drawHeadTop(ctx, (X0 + XM) / 2 + 1, (YM + YB) / 2 + 5, hr, d.head, /黒|ブロンズ|茶/.test(d.material || ""), d.dia);
-  ctx.fillStyle = "#000";
-  const lx = XM + 12;
-  txt("LENGTH", lx, YM + 11, 10, 60, "left", true);
-  const ir = 30, icx = X1 - 12 - ir;
-  drawHeadIcon(ctx, icx, (YM + YB) / 2 + 4, ir, d);
-  ctx.textBaseline = "middle";
-  if (d.memo) txt(d.memo, X1 - 10, YM + 11, 13, X1 - 10 - lx - 52, "right");
+  // ① 長さ（いちばん大きく）
+  txt("LENGTH", X0 + 10, Y0 + 10, 9, 60, "left", true);
   if (d.len) {
     FAM = NUM;
-    const r = fitText(ctx, String(d.len), 88, true, icx - ir - lx - 40);
+    const r = fitText(ctx, String(d.len), 100, true, XD - X0 - 10 - 44);
     ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-    ctx.fillText(r.t, lx, YB - 7);
+    ctx.fillText(r.t, X0 + 10, YA - 8);
     const lw = ctx.measureText(r.t).width;
-    setFont(ctx, 20, true); ctx.fillText("mm", lx + lw + 6, YB - 7);
+    setFont(ctx, 22, true); ctx.fillText("mm", X0 + 10 + lw + 6, YA - 8);
     FAM = null; ctx.textBaseline = "middle";
   }
 
-  const cells = [["MAT", d.material], ["USE", d.use], ["HEAD", d.head]];
-  const cw = (X1 - X0) / 3;
-  cells.forEach((c, i) => {
-    const x = X0 + cw * i;
-    if (i) line(x, YB, x, Y1, 2);
-    txt(c[0], x + 10, YB + 9, 9, cw - 16, "left", true);
-    if (c[1]) txt(c[1], x + 10, YB + 23, 16, cw - 18);
-  });
+  // ②③ 頭を上から見た印は 1 つだけ。その横に、太さ（大きく）とビットの番手
+  const mr = 34, mcx = XD + 10 + mr, mcy = (Y0 + YA) / 2 + 2, nx = mcx + mr + 9, nw = X1 - 8 - nx;
+  drawHeadIcon(ctx, mcx, mcy, mr, d);
+  ctx.textBaseline = "middle";
+  txt("DIA", nx, Y0 + 10, 9, 40, "left", true);
+  if (d.dia) txt(d.dia, nx, mcy - (d.bit ? 12 : 0), 46, nw, "left", true);
+  if (d.bit) txt("＋" + d.bit, nx, YA - 19, 22, nw);
+
+  // ④ 種類
+  txt(d.type || "ビス", X0 + 12, (YA + YB) / 2 + 1, 26, X1 - X0 - 24);
+
+  // ビスの絵：1mm = 5 ドットの縮尺。下端に 10mm きざみの目盛り
+  const sx = X0 + 14, full = X1 - X0 - 28;
+  const dv = parseFloat(d.dia), lv = parseFloat(d.len);
+  const sl = Math.min(full, Math.max(16, (isFinite(lv) ? lv : 30) * MM));
+  const th = Math.min(30, Math.max(16, (isFinite(dv) ? dv : 3.8) * 2 * MM), Math.max(12, sl * 0.9));
+  for (let m = 0; m * MM <= full; m += 10) line(sx + m * MM, YC - (m % 50 === 0 ? 8 : 4), sx + m * MM, YC, 2);
+  ctx.save();
+  ctx.translate(sx, YB + 21); ctx.rotate(-Math.PI / 2);
+  drawScrew(ctx, -th / 2, 0, th, sl, d.head, dark ? "#000" : "#fff", "#000",
+    { blunt: /小ネジ|ボルト/.test(d.type || ""), nail: /釘/.test(d.type || "") });
+  ctx.restore();
+
+  // 材質・用途・頭の形（小さく 1 行）と、右にメモ
+  ctx.textBaseline = "middle";
+  const ry = (YC + Y1) / 2, rest = [d.material, d.use, d.head].filter(Boolean).join("・");
+  let mw = 0;
+  if (d.memo) mw = txt(d.memo, X1 - 10, ry, 15, (X1 - X0) * 0.42, "right") + 14;
+  if (rest) txt(rest, X0 + 10, ry, 16, X1 - X0 - 20 - mw);
 }
 
 /** 頭を上から見た黒い印（白抜きの＋）。六角は六角形、なべ・トラスは輪つき、釘は丸だけ。番手が大きいほど＋が太い */
@@ -544,7 +533,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-03e";
+const VERSION = "2026-12-03g";
 let mode = "roll", tab = "label", favs = [], shop = [];
 
 /* ---- 「印刷へ送る」: iPhone の共有の画面に、ラベルの画像を渡す ---- */
@@ -701,9 +690,15 @@ $("type").addEventListener("change", () => {
   if (h) setSel("head", h);
   const u = /タッピング/.test(t) ? "薄鉄板・木材用" : /コーススレッド|スリム|極細|木ネジ/.test(t) ? "木材用" : /ドリル/.test(t) ? "鉄板用" : null;
   if (u) setSel("use", u);
-  setSel("bit", /極細/.test(t) ? "1番" : /釘/.test(t) ? "" : "2番");
+  autoBit();
   update();
 });
+/** ビットの番手の見当：太さ 3.1 以下と極細は 1 番、5.5 以上は 3 番、ほかは 2 番（袋の表示とちがえば手で直す） */
+function autoBit() {
+  const t = $("type").value, v = parseFloat($("dia").value);
+  setSel("bit", /釘|ボルト/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番");
+}
+$("dia").addEventListener("change", () => { autoBit(); update(); });
 $("modeCut").addEventListener("click", () => { setMode("cut"); update(); });
 $("modeRoll").addEventListener("click", () => { setMode("roll"); update(); });
 $("tabLabel").addEventListener("click", () => { setTab("label"); drawFavs(); update(); });

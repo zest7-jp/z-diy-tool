@@ -372,7 +372,7 @@ function designWidth(d) {
   return isFinite(lv) && lv > LONG_OVER ? Math.max(THERMAL_WIDTH, Math.round(lv * MM + 48)) : THERMAL_WIDTH;
 }
 function drawLabelDesign(ctx, d, Wd) {
-  const X0 = 10, X1 = Wd - 11, Y0 = 10, Y1 = 229, YA = 52, YM = 116, YB = 186, XM = 112;
+  const X0 = 10, X1 = Wd - 11, Y0 = 10, Y1 = 229, YA = 46, YM = 102, YB = 194, XM = 98;
   ctx.textBaseline = "middle"; ctx.strokeStyle = "#000"; ctx.fillStyle = "#000"; ctx.setLineDash([]); ctx.lineJoin = "miter";
   function line(x1, y1, x2, y2, w) { ctx.strokeStyle = "#000"; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
   function txt(t, x, y, px, maxW, align, num) {
@@ -385,15 +385,15 @@ function drawLabelDesign(ctx, d, Wd) {
   ctx.lineWidth = 3; ctx.strokeRect(X0 + 1, Y0 + 1, X1 - X0 - 2, Y1 - Y0 - 2);
   line(X0, YA, X1, YA, 2); line(X0, YM, X1, YM, 2); line(X0, YB, X1, YB, 2); line(XM, YM, XM, YB, 2);
   let tx = X1 - 10;
-  if (d.bit) { const bx = X1 - 83; line(bx, Y0, bx, YA, 2); txt("＋" + d.bit, (bx + X1) / 2, 32, 20, 70, "center"); tx = bx - 8; }
-  txt(d.type || "ビス", 20, 32, 25, tx - 20);
+  if (d.bit) { const bx = X1 - 83; line(bx, Y0, bx, YA, 2); txt("＋" + d.bit, (bx + X1) / 2, 29, 20, 70, "center"); tx = bx - 8; }
+  txt(d.type || "ビス", 20, 29, 24, tx - 20);
 
   // ビスの段：長さも太さも同じ縮尺。下端に 10mm きざみの目盛り
   const sx = X0 + 14, full = X1 - X0 - 28;
   const dv = parseFloat(d.dia), lv = parseFloat(d.len);
   const sl = Math.min(full, Math.max(16, (isFinite(lv) ? lv : 30) * MM));
-  const th = Math.min(40, Math.max(20, (isFinite(dv) ? dv : 3.8) * 2 * MM), Math.max(12, sl * 0.9));
-  const dy = 66, cy = 91;
+  const th = Math.min(34, Math.max(18, (isFinite(dv) ? dv : 3.8) * 2 * MM), Math.max(12, sl * 0.9));
+  const dy = 58, cy = 80;
   for (let m = 0; m * MM <= full; m += 10) line(sx + m * MM, YM - (m % 50 === 0 ? 9 : 5), sx + m * MM, YM, 2);
   line(sx, dy, sx + sl, dy, 2); line(sx, dy - 7, sx, dy + 9, 2); line(sx + sl, dy - 7, sx + sl, dy + 9, 2);
   if (sl > 30) {
@@ -413,22 +413,22 @@ function drawLabelDesign(ctx, d, Wd) {
 
   // 太さ（頭を上から見た図の中）と長さ
   txt("DIA", X0 + 10, YM + 11, 10, 40, "left", true);
-  const hr = /トラス/.test(d.head || "") ? 26 : 24;
-  drawHeadTop(ctx, (X0 + XM) / 2 + 6, (YM + YB) / 2 + 3, hr, d.head, /黒|ブロンズ|茶/.test(d.material || ""), d.dia);
+  const hr = /トラス/.test(d.head || "") ? 30 : 28;
+  drawHeadTop(ctx, (X0 + XM) / 2 + 1, (YM + YB) / 2 + 5, hr, d.head, /黒|ブロンズ|茶/.test(d.material || ""), d.dia);
   ctx.fillStyle = "#000";
-  const lx = XM + 14;
+  const lx = XM + 12;
   txt("LENGTH", lx, YM + 11, 10, 60, "left", true);
-  const ir = 28, icx = X1 - 12 - ir;
-  drawHeadIcon(ctx, icx, (YM + YB) / 2, ir, d);
+  const ir = 30, icx = X1 - 12 - ir;
+  drawHeadIcon(ctx, icx, (YM + YB) / 2 + 4, ir, d);
   ctx.textBaseline = "middle";
-  if (d.memo) txt(d.memo, icx - ir - 10, YM + 13, 14, icx - ir - 10 - lx - 64, "right");
+  if (d.memo) txt(d.memo, X1 - 10, YM + 11, 13, X1 - 10 - lx - 52, "right");
   if (d.len) {
     FAM = NUM;
-    const r = fitText(ctx, String(d.len), 60, true, icx - ir - lx - 46);
+    const r = fitText(ctx, String(d.len), 88, true, icx - ir - lx - 40);
     ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-    ctx.fillText(r.t, lx, YB - 9);
+    ctx.fillText(r.t, lx, YB - 7);
     const lw = ctx.measureText(r.t).width;
-    setFont(ctx, 18, true); ctx.fillText("mm", lx + lw + 6, YB - 9);
+    setFont(ctx, 20, true); ctx.fillText("mm", lx + lw + 6, YB - 7);
     FAM = null; ctx.textBaseline = "middle";
   }
 
@@ -437,8 +437,8 @@ function drawLabelDesign(ctx, d, Wd) {
   cells.forEach((c, i) => {
     const x = X0 + cw * i;
     if (i) line(x, YB, x, Y1, 2);
-    txt(c[0], x + 10, 197, 10, cw - 16, "left", true);
-    if (c[1]) txt(c[1], x + 10, 215, 18, cw - 18);
+    txt(c[0], x + 10, YB + 9, 9, cw - 16, "left", true);
+    if (c[1]) txt(c[1], x + 10, YB + 23, 16, cw - 18);
   });
 }
 
@@ -544,7 +544,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-03d";
+const VERSION = "2026-12-03e";
 let mode = "roll", tab = "label", favs = [], shop = [];
 
 /* ---- 「印刷へ送る」: iPhone の共有の画面に、ラベルの画像を渡す ---- */

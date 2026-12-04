@@ -80,6 +80,8 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 .note{margin:0;font-size:13px;color:var(--muted);align-self:flex-start}
 [hidden]{display:none !important}
 /* A4 にまとめて印刷：ふつうのプリンター用。ラベルは幅 48mm の実寸で、紙 1 枚に横 4 枚ずつ並ぶ */
+summary{font-weight:700;padding:6px 0;cursor:pointer}
+details[open] summary{margin-bottom:10px}
 #sheet{display:none}
 @page{size:A4;margin:7mm}
 @media print{
@@ -110,14 +112,15 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
       <h2 id="h-fav">よく使うビス（押すと下に画像が出ます）</h2>
       <div class="rows" id="favs"></div>
       <p class="empty" id="favEmpty" hidden>まだ保存がありません。下で入力して「よく使うビスに保存」を押してください。</p>
-      <button type="button" id="printA4">よく使うビスを A4 の紙にまとめて印刷</button>
-      <p class="note" id="a4Note">ふつうのプリンター用です。倍率 100%（実際のサイズ）で刷ると、ビスの絵と目盛りが実寸になります。ラベルの大きさは感熱紙のときと同じで、短いビスから順に並びます。</p>
     </section>
 
     <section aria-labelledby="h-form">
       <h2 id="h-form">ラベルの中身</h2>
       <p class="note">ビスの絵と目盛りは実寸です。45mm までは横のラベル、それより長いビスは縦長のラベルになります。</p>
       <div class="grid">
+        <label class="full">ラベルの形
+          <select id="style"><option value="">ふつう（ビスの絵は実寸・長いビスは縦長）</option><option value="tag">タグ（ケース用・幅 48mm × 高さ 25mm）</option></select>
+        </label>
         <label class="full">ビスの種類
           <select id="type"><option>コーススレッド</option><option>スリムビス</option><option>極細ビス</option><option>皿タッピング</option><option>トラスタッピング</option><option>なべタッピング</option><option>木ネジ</option><option>ドリルビス</option><option>小ネジ</option><option>ボルト</option><option>釘</option></select>
         </label>
@@ -147,8 +150,23 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
         </label>
       </div>
       <button type="button" id="saveFav">よく使うビスに保存</button>
-      <button type="button" id="printSet">この種類の全サイズを A4 の紙にまとめて印刷</button>
-      <p class="note" id="setNote" role="status"></p>
+    </section>
+
+    <section aria-labelledby="h-a4">
+      <details id="a4Box">
+        <summary id="h-a4">設定：A4 の紙にまとめて印刷</summary>
+        <label class="full">A4 に刷るラベルの大きさ
+          <select id="a4Size"><option value="">ビスの長さに合わせる（幅 48mm・長いビスは縦長）</option><option value="40">そろえる：幅 40mm × 高さ 30mm（ケース用・A4 に 45 枚）</option><option value="45x15">小さいラベル：幅 45mm × 高さ 15mm（ケース用・絵なし・A4 に 76 枚）</option><option value="40x28.5">そろえる：幅 40mm × 高さ 28.5mm（A4 に 50 枚）</option><option value="48">そろえる：幅 48mm × 高さ 30mm</option></select>
+        </label>
+        <label class="full">色
+          <select id="a4Color"><option value="1">カラー（題は種類の色・ビスの絵は材質の色）</option><option value="">白黒</option></select>
+        </label>
+        <button type="button" id="printOwned">手持ちのビス（これから買う 8 つも）を A4 の紙にまとめて印刷</button>
+        <button type="button" id="printA4">よく使うビスを A4 の紙にまとめて印刷</button>
+        <button type="button" id="printSet">この種類の全サイズを A4 の紙にまとめて印刷</button>
+        <p class="note" id="a4Note">ふつうのプリンター用です。倍率 100%（実際のサイズ）で刷ると、ビスの絵と目盛りが実寸になります。短いビスから順に並びます。「そろえる」を選ぶと、どのビスも同じ大きさのラベルになります（入りきらない長いビスは絵を 1/2 などの尺度に縮めて、尺度を右上に出します）。</p>
+        <p class="note" id="setNote" role="status"></p>
+      </details>
     </section>
   </div>
 
@@ -252,13 +270,17 @@ function fitText(ctx, text, px, bold, maxW) {
   return { f, t };
 }
 
-function newCanvas(h) {
+/* SCALE：A4 の紙に刷るときだけ 3 倍の細かさで描く（8 ドット/mm のままだと字のふちがぼやける）。感熱紙は 1 のまま */
+let SCALE = 1;
+function sizedCanvas(w, h) {
   const c = document.createElement("canvas");
-  c.width = THERMAL_WIDTH; c.height = Math.max(1, Math.round(h));
+  c.width = Math.round(w) * SCALE; c.height = Math.max(1, Math.round(h)) * SCALE;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.scale(SCALE, SCALE);
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
   return { c, ctx };
 }
+function newCanvas(h) { return sizedCanvas(THERMAL_WIDTH, h); }
 
 function drawBand(ctx, y, h, text, px) {
   ctx.fillStyle = "#000"; ctx.fillRect(PAD, y, INNER, h);
@@ -309,7 +331,8 @@ function drawDiaShape(ctx, cx, cy, r, dia) {
 /** ビスの絵。頭の形で描き分け、黒・ブロンズは塗りつぶし、ほかは白抜き */
 function drawScrew(ctx, x, y, w, h, head, fill, stroke, opt) {
   opt = opt || {};
-  const cx = x + w / 2, sw = w * 0.17, hd = head || "";
+  // 軸の太さ：コーススレッドは太く、スリム・極細・ミニは細く描く
+  const cx = x + w / 2, sw = w * (opt.coarse ? 0.175 : opt.slim ? 0.14 : 0.17), hd = head || "";
   ctx.lineWidth = w < 26 ? 2 : 3; ctx.lineJoin = "round"; ctx.setLineDash([]);
   ctx.strokeStyle = stroke; ctx.fillStyle = fill;
   let hh, hw, hex = false;
@@ -343,18 +366,22 @@ function drawScrew(ctx, x, y, w, h, head, fill, stroke, opt) {
   }
   const top = y + hh, end = y + h;
   const tipLen = opt.blunt ? 0 : w * 0.4;
-  const tipStart = end - tipLen, step = opt.blunt ? 5 : Math.max(5, Math.min(8, w * 0.22)),
-    tooth = opt.nail ? 0 : (opt.blunt ? 3 : Math.max(3, Math.min(6, w * 0.16)));
-  ctx.beginPath(); ctx.moveTo(cx - sw, top); ctx.lineTo(cx + sw, top);
-  // スリムビスは、頭に近いところがネジ山のない軸（材を引き寄せて押さえる部分）
-  const th0 = top + 4 + (tooth && opt.shank ? Math.min(opt.shank, Math.max(0, tipStart - top - 24)) : 0);
+  // ネジ山：コーススレッドは粗く大きく、ほかは細かく
+  const tipStart = end - tipLen, step = opt.blunt ? 5 : opt.coarse ? Math.max(6, Math.min(10, w * 0.22)) : Math.max(5, Math.min(8, w * 0.22)),
+    tooth = opt.nail ? 0 : (opt.blunt ? 3 : opt.coarse ? Math.max(3, Math.min(5, w * 0.12)) : Math.max(3, Math.min(6, w * 0.16)));
+  // スリムビスは、頭に近いところがネジ山のない軸（材を引き寄せて押さえる部分）。軸はネジ山の谷よりほんの少しだけ太い
+  const shank = tooth && opt.shank ? Math.min(opt.shank, Math.max(0, tipStart - top - 24)) : 0;
+  const th0 = top + 4 + shank, ss = shank ? sw + tooth * 0.25 : sw, nk = shank ? Math.min(2, shank / 2) : 0;
+  ctx.beginPath(); ctx.moveTo(cx - ss, top); ctx.lineTo(cx + ss, top);
   let yy = tooth ? th0 : top;
+  if (shank) ctx.lineTo(cx + ss, yy - nk);
   ctx.lineTo(cx + sw, yy);
   if (tooth) { while (yy + step <= tipStart) { ctx.lineTo(cx + sw + tooth, yy + step * 0.35); ctx.lineTo(cx + sw, yy + step); yy += step; } }
   else { yy = tipStart; ctx.lineTo(cx + sw, yy); }
   if (opt.blunt) { ctx.lineTo(cx + sw, end); ctx.lineTo(cx - sw, end); } else { ctx.lineTo(cx, end); }
   ctx.lineTo(cx - sw, yy);
   if (tooth) { while (yy - step >= th0) { ctx.lineTo(cx - sw - tooth, yy - step * 0.65); ctx.lineTo(cx - sw, yy - step); yy -= step; } }
+  if (shank) ctx.lineTo(cx - ss, th0 - nk);
   ctx.closePath(); ctx.fill(); ctx.stroke();
 }
 
@@ -390,6 +417,34 @@ function labelTxt(ctx, color, t, x, y, px, maxW, align, num) {
   ctx.fillStyle = color; ctx.textAlign = align || "left"; ctx.fillText(r.t, x, y);
   const w = ctx.measureText(r.t).width; FAM = null; return w;
 }
+/** 「太さ × 長さ mm」を 1 行で書く。袋の表示（4×10）と同じ順で、長さがいちばん大きい。入らなければ全体を小さくする */
+function sizeRun(ctx, d, x, yb, maxW, px) {
+  const dia = d.dia ? String(d.dia) : "", len = String(d.len || ""), mmW = 30;
+  let f = px, m;
+  const meas = () => {
+    const fd = Math.round(f * 0.62), fx = Math.round(fd * 0.72);
+    FAM = NUM; setFont(ctx, fd, true); const w1 = dia ? ctx.measureText(dia).width : 0;
+    setFont(ctx, fx, true); const w2 = dia ? ctx.measureText("×").width + 8 : 0;
+    setFont(ctx, f, true); const w3 = ctx.measureText(len).width;
+    return { fd, fx, w1, w2, w3, total: w1 + w2 + w3 + 5 + mmW };
+  };
+  while ((m = meas()).total > maxW && f > 34) f -= 2;
+  ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+  let cx = x;
+  if (dia) {
+    setFont(ctx, m.fd, true); ctx.fillText(dia, cx, yb); cx += m.w1 + 4;
+    setFont(ctx, m.fx, true); ctx.fillText("×", cx, yb - m.fd * 0.1); cx += m.w2 - 4;
+  }
+  setFont(ctx, f, true); ctx.fillText(len, cx, yb); cx += m.w3 + 5;
+  setFont(ctx, 18, true); ctx.fillText("mm", cx, yb);
+  FAM = null; ctx.textBaseline = "middle";
+}
+/** 頭を上から見た印と、そのすぐ横にビットの番手（黒い札） */
+function headAndBit(ctx, d, x0, x1, cy, r, bh, px) {
+  const mcx = x0 + r;
+  drawHeadIcon(ctx, mcx, cy, r, d);
+  if (d.bit) { const bx = mcx + r + 7, bw = x1 - bx; bitBadge(ctx, bx + bw / 2, cy, bw, bh, d.bit, px); }
+}
 /** ビットの番手を目立たせる札（黒い角丸に白い字） */
 function bitBadge(ctx, cx, cy, w, h, text, px) {
   const r = 6, x = cx - w / 2, y = cy - h / 2;
@@ -399,61 +454,76 @@ function bitBadge(ctx, cx, cy, w, h, text, px) {
   ctx.fillStyle = "#000";
 }
 function screwOpt(d) { return { blunt: /小ネジ|ボルト/.test(d.type || ""), nail: /釘/.test(d.type || ""),
+  coarse: /コーススレッド/.test(d.type || ""), slim: /スリム|極細|ミニ/.test(d.type || ""),
   // 軸の長さは 5〜10mm（長いビスほど長い）。30mm より短いものは全部ネジ山
   shank: /スリム/.test(d.type || "") && parseFloat(d.len) >= 30 ? Math.round(Math.min(10, Math.max(5, parseFloat(d.len) * 0.15)) * MM) : 0 }; }
 
+/* カラー（A4 の紙だけ）：題の帯は種類の色、ビスの絵は材質の色。字は黒のまま。感熱紙は白黒なので使わない */
+let COLOR = false, MINI_INK = true;
+// 名前の一部で決める（「コーススレッド（太軸）」「スリムネジ」「サッシ木ネジ」も同じ仲間の色になる）
+const TYPE_COLORS = [[/コーススレッド/, "#E8590C"], [/スリム/, "#1C6DD0"], [/極細/, "#2B9348"], [/ミニ/, "#D6336C"], [/皿タッピング/, "#D62839"], [/トラス/, "#7B2CBF"],
+  [/なべ|鍋/, "#5C940D"], [/木ネジ/, "#8D5524"], [/ドリル/, "#0B7285"], [/小ネジ/, "#495057"], [/ボルト/, "#1D3557"], [/釘/, "#6C584C"]];
+function typeColor(d) { if (!COLOR) return null; const m = TYPE_COLORS.find(([re]) => re.test(d.type || "")); return m ? m[1] : null; }
+function metalColor(d) {
+  // 白黒（サーマル）：ぬりつぶすのは黒のビスだけ。ほかは輪郭だけで、中は白
+  if (!COLOR) return /黒/.test(d.material || "") ? "#000" : "#fff";
+  const m = d.material || "";
+  return /黒/.test(m) ? "#222" : /ブロンズ|茶/.test(m) ? "#7A4A21" : /真鍮/.test(m) ? "#D4A017" : /ステン/.test(m) ? "#DADEE2" : /三価/.test(m) ? "#B9C4CE" : /クロメート/.test(m) ? "#CDB24A" : "#AEBBC7";
+}
+/** 題の帯：カラーのときは種類の色で塗って白い字、白黒のときは黒い字だけ */
+function titleBand(ctx, d, x0, y0, x1, y1, px) {
+  const c = typeColor(d);
+  if (c) { ctx.fillStyle = c; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  ctx.textBaseline = "middle";
+  labelTxt(ctx, c ? "#fff" : "#000", d.type || "ビス", x0 + 12, (y0 + y1) / 2 + 2, px, x1 - x0 - 24);
+}
+
 /** 横のラベル（幅 Wd × 高さ 240）。上から：種類 → 長さ・太さ・ビット（黒地に白）→ ビスの絵（実寸）→ 目盛り → 材質など */
-function drawLabelDesign(ctx, d, Wd) {
-  const X0 = 6, X1 = Wd - 6, Y0 = 8, Y1 = 232, YT = 42, YA = 124, YR = 186, YC = 208, XD = X1 - 160;
+function drawLabelDesign(ctx, d, Wd, fit, low) {
+  // low：高さ 28.5mm（228 ドット）につめた形。A4 に 10 段入れるため。横の実寸はそのまま
+  const X0 = 6, X1 = Wd - 6, XD = X1 - 142;
+  const [Y0, YT, YA, YR, YC, Y1] = low ? [5, 37, 116, 176, 198, 223] : [8, 42, 124, 186, 208, 232];
   const K = "#000", WH = "#fff";
   const txt = (c, ...r) => labelTxt(ctx, c, ...r);
   ctx.textBaseline = "middle"; ctx.setLineDash([]); ctx.lineJoin = "miter";
   const dark = /黒|ブロンズ|茶/.test(d.material || "");
 
+  titleBand(ctx, d, X0, Y0, X1, YT, low ? 24 : 25);
   ctx.fillStyle = K; ctx.fillRect(X0, YT - 1, X1 - X0, 3); ctx.fillRect(X0, YA - 1, X1 - X0, 2); ctx.fillRect(X0, YR - 1, X1 - X0, 2); ctx.fillRect(X0, YC - 1, X1 - X0, 2);
   ctx.strokeStyle = K; ctx.lineWidth = 3; ctx.strokeRect(X0 + 1.5, Y0 + 1.5, X1 - X0 - 3, Y1 - Y0 - 3);
 
-  // 種類（題）
-  txt(K, d.type || "ビス", X0 + 12, (Y0 + YT) / 2 + 2, 25, X1 - X0 - 24);
 
   // 長さ（いちばん大きく・黒地に白）
+  // 左：太さ × 長さ（袋と同じ順・長さがいちばん大きい）。右：頭を上から見た印と、すぐ横にビットの番手
   ctx.fillStyle = K; ctx.fillRect(XD - 1, YT + 9, 2, YA - YT - 18);
-  if (d.len) {
-    FAM = NUM;
-    const r = fitText(ctx, String(d.len), 76, true, XD - X0 - 10 - 44);
-    ctx.fillStyle = K; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-    ctx.fillText(r.t, X0 + 10, YA - 8);
-    const lw = ctx.measureText(r.t).width;
-    setFont(ctx, 20, true); ctx.fillText("mm", X0 + 10 + lw + 6, YA - 8);
-    FAM = null; ctx.textBaseline = "middle";
-  }
-
-  // 頭を上から見た印は 1 つだけ。その横に、太さとビットの番手
-  const mr = 29, mcx = XD + 10 + mr, mcy = (YT + YA) / 2 + 2, nx = mcx + mr + 10, nw = X1 - 8 - nx;
-  drawHeadIcon(ctx, mcx, mcy, mr, d);
-  ctx.textBaseline = "middle";
-  if (d.dia) txt(K, d.dia, nx, d.bit ? YT + 26 : mcy, d.bit ? 36 : 44, nw, "left", true);
-  if (d.bit) bitBadge(ctx, nx + nw / 2, YA - 20, nw + 6, 30, "＋" + d.bit, 23);
+  if (d.len) sizeRun(ctx, d, X0 + 10, YA - 8, XD - X0 - 18, 76);
+  headAndBit(ctx, d, XD + 9, X1 - 8, (YT + YA) / 2 + 1, 29, 42, 28);
 
   // ビスの絵：実寸
   const sx = X0 + 7, full = X1 - 4 - sx;
   const dv = parseFloat(d.dia), lv = parseFloat(d.len);
-  const sl = Math.min(full, Math.max(16, (isFinite(lv) ? lv : 30) * MM));
-  const th = Math.min(54, Math.max(20, (isFinite(dv) ? dv : 3.8) * 2 * MM), Math.max(12, sl * 0.9));
+  // fit（大きさをそろえる）のとき、入りきらない長いビスは絵と目盛りを同じ割合で縮める（k < 1）
+  const want = (isFinite(lv) ? lv : 30) * MM, sc = fit && want > full ? Math.max(2, Math.ceil(want / (full - 24))) : 1, k = 1 / sc, U = MM * k;   // 尺度は 1/2・1/3…のきりのよい数
+  const sl = Math.min(full, Math.max(16, want * k));
+  const th = Math.min(/コーススレッド/.test(d.type || "") ? 44 : 50, Math.max(k < 1 ? 14 : 20, (isFinite(dv) ? dv : 3.8) * 12 * k), Math.max(12, sl * 0.9));   // 太さのちがいが出るよう、太さに比例
   ctx.save();
   ctx.translate(sx, (YA + YR) / 2); ctx.rotate(-Math.PI / 2);
-  drawScrew(ctx, -th / 2, 0, th, sl, d.head, K, K, screwOpt(d));
+  const so = screwOpt(d); so.shank = Math.round(so.shank * k);   // 尺度を縮めたら、軸の長さも同じ割合で縮める
+  drawScrew(ctx, -th / 2, 0, th, sl, d.head, metalColor(d), K, so);
   ctx.restore();
 
   // 目盛り（ものさしの帯）：実寸。1mm・5mm・10mm のきざみと、10mm ごとの数字
   ctx.fillStyle = K; ctx.textBaseline = "middle"; ctx.textAlign = "left";
   FAM = NUM; setFont(ctx, 13, true);
-  for (let m = 0; m * MM <= full; m++) {
-    const x = sx + m * MM;
+  for (let m = 0; m * U <= full + 0.5; m++) {
+    if (k < 1 && m % 5) continue;   // 縮めたときは 5mm きざみだけ
+    const x = Math.round(sx + m * U);
     ctx.fillRect(x - 1, YR, 2, m % 10 === 0 ? YC - YR : m % 5 === 0 ? 11 : 6);
-    if (m % 10 === 0) { const t = String(m); if (x + 5 + ctx.measureText(t).width < X1 - 6) ctx.fillText(t, x + 5, YC - 7); }
+    if (m % (sc >= 4 ? 40 : sc >= 3 ? 20 : 10) === 0) { const t = String(m); if (x + 5 + ctx.measureText(t).width < X1 - 6) ctx.fillText(t, x + 5, YC - 7); }
   }
   FAM = null;
+  // 縮めた絵には尺度の札をつける（実寸ではないことが分かるように）
+  if (k < 1) { ctx.fillStyle = K; ctx.fillRect(X1 - 52, YA + 3, 47, 23); txt(WH, "1/" + sc, X1 - 28, YA + 15, 19, 43, "center", true); ctx.fillStyle = K; }
 
   // 材質・用途・頭の形（小さく 1 行）と、右にメモ
   ctx.textBaseline = "middle";
@@ -462,6 +532,101 @@ function drawLabelDesign(ctx, d, Wd) {
   if (d.memo) mw = txt(K, d.memo, X1 - 10, ry, 15, (X1 - X0) * 0.42, "right") + 14;
   if (rest) txt(K, rest, X0 + 10, ry, 15, X1 - X0 - 20 - mw);
   ctx.fillStyle = K; ctx.strokeStyle = K;
+}
+
+/** 小さいラベル（幅 Wd × 高さ 15mm = 120 ドット）。ケースの細い場所用。絵と目盛りはなし。上：種類（色の帯）と材質かメモ、下：長さ・頭の印・太さ・ビット */
+function drawLabelMini(ctx, d, Wd) {
+  const X0 = 4, X1 = Wd - 4, Y0 = 4, YT = 37, Y1 = 116, K = "#000";   // 帯は 4mm 強。白抜きの字がにじまない大きさにする
+  ctx.setLineDash([]); ctx.lineJoin = "miter"; ctx.textBaseline = "middle";
+  const c = typeColor(d), sub0 = [d.material, d.memo].filter(Boolean).join("・"), sub = sub0.length > 10 && d.memo ? d.memo : sub0;   // 頭の形は印で分かるので字では出さない   // 材質も出す（黒かどうかが分かるように）。長すぎて切れるときはメモだけ
+  // MINI_INK：インクジェットでは色の上の白い小さい字がにじむ。色は左の太い帯だけにして、字は全部黒で書く
+  const bar = c && MINI_INK ? 26 : 0;
+  if (c) { ctx.fillStyle = c; if (bar) ctx.fillRect(X0, Y0, bar, Y1 - Y0); else ctx.fillRect(X0, Y0, X1 - X0, YT - Y0); }
+  const tc = c && !bar ? "#fff" : K, ty = (Y0 + YT) / 2 + 1;
+  let sw = 0;
+  if (sub) sw = labelTxt(ctx, tc, sub, X1 - 8, ty, 18, (X1 - X0 - bar) * 0.5, "right") + 10;
+  labelTxt(ctx, tc, d.type || "ビス", X0 + bar + 8, ty, 25, X1 - X0 - bar - 16 - sw);
+  ctx.fillStyle = K; ctx.fillRect(X0 + bar, YT - 1, X1 - X0 - bar, 3);
+  ctx.strokeStyle = K; ctx.lineWidth = 3; ctx.strokeRect(X0 + 1.5, Y0 + 1.5, X1 - X0 - 3, Y1 - Y0 - 3);
+  // 長さ（いちばん大きく）
+  const yb = Y1 - 12, XD = X1 - 132;
+  if (d.len) sizeRun(ctx, d, X0 + bar + 8, yb, XD - X0 - bar - 14, 72);
+  ctx.fillStyle = K; ctx.fillRect(XD - 1, YT + 8, 2, Y1 - YT - 16);
+  // 頭を上から見た印と、すぐ横にビットの番手
+  headAndBit(ctx, d, XD + 8, X1 - 7, (YT + Y1) / 2 + 1, 26, 40, 27);
+  ctx.fillStyle = K; ctx.strokeStyle = K;
+}
+
+/** タグ（ケース用・幅 Wd × 高さ 25mm = 200 ドット）。左に帯、右に黒い柱（頭の印・番手・材質）、まん中に「太さ × 長さ」、下にビスの絵。
+ *  帯：カラーのときは種類の色。白黒のときは黒（スリム・極細・ミニは白）。絵は入るなら実寸、入らなければ 1/2・1/3…に縮めて、尺度を右上に出す */
+const TAG_H = 200;
+function tagFit(ctx, col, t, x, y, px, maxW) {   // 柱の中の小さい字：切らずに、入るまで小さくする
+  setFont(ctx, px, true); const w = ctx.measureText(t).width;
+  if (w > maxW) setFont(ctx, Math.max(12, Math.floor(px * maxW / w)), true);
+  ctx.fillStyle = col; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(t, x, y);
+}
+function drawLabelTag(ctx, d, Wd) {
+  const W = Wd, H = TAG_H, K = "#000", WH = "#fff";
+  const BL = 14, BW = 32, RX = W - 76, YA = 147, mx = (RX + W - 4) / 2, cw = W - 4 - RX;
+  const light = /スリム|極細|ミニ/.test(d.type || ""), ac = typeColor(d) || (light ? WH : K);
+  ctx.setLineDash([]); ctx.lineJoin = "miter";
+  // 左の帯：上は太く、ビスの絵の段だけ細く（絵の幅をかせぐ）
+  ctx.fillStyle = ac; ctx.fillRect(4, 4, BW - 4, YA - 4); ctx.fillRect(4, YA, BL - 4, H - 4 - YA);
+  ctx.fillStyle = K; ctx.fillRect(BW - 3, 4, 3, YA - 4); ctx.fillRect(BL - 3, YA, 3, H - 4 - YA);
+  // 右の黒い柱：頭の印・番手・材質（メモがあれば 2 行目はメモ）
+  ctx.fillRect(RX, 4, cw, H - 8);
+  drawHeadIcon(ctx, mx, 48, 30, d, true);
+  ctx.textBaseline = "middle";
+  if (d.bit) labelTxt(ctx, WH, d.bit, mx, 108, 34, cw - 8, "center");
+  ctx.fillStyle = typeColor(d) || WH; ctx.fillRect(RX + 8, 133, cw - 16, typeColor(d) ? 5 : 3);
+  // メモがあるときは 材質（「鉄・クロメート」なら後ろの「クロメート」だけ）とメモ。ないときは材質を「・」で 2 行に分ける
+  const mat = String(d.material || "").split("・").filter(Boolean);
+  const lines = (d.memo ? [mat[mat.length - 1], d.memo] : mat).filter(Boolean).slice(0, 2);
+  lines.forEach((t, i) => tagFit(ctx, WH, t, mx, (lines.length > 1 ? 156 : 166) + i * 20, 16, cw - 8));
+  // 下：ビスの絵と目盛り
+  const sx = BL + 3, avail = RX - 2 - sx, lv = parseFloat(d.len), dv = parseFloat(d.dia);
+  const want = (isFinite(lv) ? lv : 30) * MM, sc = want <= avail ? 1 : Math.max(2, Math.ceil(want / (avail - 8))), k = 1 / sc, U = MM * k;
+  const th = Math.min(28, Math.max(24, (isFinite(dv) ? dv : 3.8) * 12 * k));   // 縮めても頭の形がつぶれない太さにする
+  ctx.save(); ctx.translate(sx, 171); ctx.rotate(-Math.PI / 2);
+  const so = screwOpt(d); so.shank = Math.round(so.shank * k);
+  drawScrew(ctx, -th / 2, 0, th, want * k, d.head, metalColor(d), K, so);
+  ctx.restore();
+  ctx.fillStyle = K;
+  for (let m = 0; sx + m * U <= RX - 3; m++) {
+    if (sc > 1 && m % 5) continue;
+    const x = Math.round(sx + m * U), h = m % 10 === 0 ? 12 : m % 5 === 0 ? 8 : 4;
+    ctx.fillRect(x - 1, H - 5 - h, 2, h);
+  }
+  // 上：種類と、尺度の札
+  ctx.textBaseline = "middle";
+  labelTxt(ctx, K, d.type || "ビス", BW + 8, 24, 25, RX - BW - 12 - 60);
+  ctx.fillStyle = K; ctx.fillRect(RX - 58, 10, 52, 27);
+  labelTxt(ctx, WH, sc > 1 ? "1/" + sc : "実寸", RX - 32, 24, sc > 1 ? 21 : 17, 46, "center", sc > 1);
+  ctx.fillStyle = K; ctx.fillRect(BW, 42, RX - BW, 5); ctx.fillRect(BL, YA - 1, RX - BL, 2);
+  // まん中：太さ × 長さ（長さがいちばん大きい）
+  if (d.len) {
+    const x0 = BW + 8, maxW = RX - BW - 10, dia = d.dia ? String(d.dia) : "", len = String(d.len);
+    let f = 96, m;
+    const meas = () => {
+      FAM = NUM; const fd = Math.round(f * 0.5), fx = Math.round(f * 0.36);
+      setFont(ctx, fd, true); const w1 = dia ? ctx.measureText(dia).width + 5 : 0;
+      setFont(ctx, fx, true); const w2 = dia ? ctx.measureText("×").width + 7 : 0;
+      setFont(ctx, f, true); const w3 = ctx.measureText(len).width;
+      return { fd, fx, w1, w2, w3, total: w1 + w2 + w3 + 30 };
+    };
+    while ((m = meas()).total > maxW && f > 40) f -= 2;
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; FAM = NUM;
+    let cx = x0; const yb = 137;
+    if (dia) {
+      ctx.fillStyle = K; setFont(ctx, m.fd, true); ctx.fillText(dia, cx, yb); cx += m.w1;
+      ctx.fillStyle = typeColor(d) || K; setFont(ctx, m.fx, true); ctx.fillText("×", cx, yb - f * 0.06); cx += m.w2;
+    }
+    ctx.fillStyle = K; setFont(ctx, f, true); ctx.fillText(len, cx, yb); cx += m.w3 + 5;
+    setFont(ctx, 19, true); ctx.fillText("mm", cx, yb);
+    FAM = null; ctx.textBaseline = "middle";
+  }
+  ctx.strokeStyle = K; ctx.lineWidth = 4; ctx.strokeRect(4, 4, W - 8, H - 8);
+  ctx.fillStyle = K;
 }
 
 /** 縦長のラベル（45mm より長いビス）。真ん中に実寸のビスの絵と目盛り、左に長さ、右に頭の印・太さ・ビット。字はすべて正立 */
@@ -475,16 +640,15 @@ function drawLabelTall(ctx, d) {
   ctx.textBaseline = "middle"; ctx.setLineDash([]); ctx.lineJoin = "miter";
   const dark = /黒|ブロンズ|茶/.test(d.material || "");
 
+  titleBand(ctx, d, X0, Y0, X1, YT, 30);
   ctx.fillStyle = K; ctx.fillRect(X0, YT - 1, X1 - X0, 3); ctx.fillRect(X0, YB - 1, X1 - X0, 2);
   ctx.fillRect(CL - 1, YT, 3, YB - YT); ctx.fillRect(CR - 1, YT, 2, YB - YT); ctx.fillRect(RR - 1, YT, 3, YB - YT);
   ctx.strokeStyle = K; ctx.lineWidth = 3; ctx.strokeRect(X0 + 1.5, Y0 + 1.5, X1 - X0 - 3, Y1 - Y0 - 3);
 
-  // 種類（題）
-  txt(K, d.type || "ビス", X0 + 12, (Y0 + YT) / 2 + 2, 30, X1 - X0 - 24);
 
   // 真ん中：ビスの絵（実寸・頭が上）
   const th = Math.min(72, Math.max(24, (isFinite(dv) ? dv : 3.8) * 2 * MM));
-  drawScrew(ctx, (CL + CR) / 2 - th / 2, sy, th, sl, d.head, K, K, screwOpt(d));
+  drawScrew(ctx, (CL + CR) / 2 - th / 2, sy, th, sl, d.head, metalColor(d), K, screwOpt(d));
 
   // 目盛り（実寸）
   ctx.fillStyle = K;
@@ -500,16 +664,16 @@ function drawLabelTall(ctx, d) {
   const yc = (YT + YB) / 2, lx = (X0 + CL) / 2;
   FAM = NUM;
   const r = fitText(ctx, String(d.len), 108, true, CL - X0 - 14);
-  ctx.fillStyle = K; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillText(r.t, lx + 1, yc + 36);
-  setFont(ctx, 26, true); ctx.fillText("mm", lx, yc + 70);
+  ctx.fillStyle = K; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.fillText(r.t, lx + 1, yc + 46);
+  setFont(ctx, 26, true); ctx.fillText("mm", lx, yc + 80);
+  if (d.dia) { setFont(ctx, 40, true); ctx.fillText(d.dia + " ×", lx, yc - 50); }   // 長さのすぐ上に太さ（4.2 × 65 の順）
   FAM = null; ctx.textBaseline = "middle";
 
   // 右：頭の印・太さ・ビットの番手
   const rx = (RR + X1) / 2 + 1, rw = X1 - RR - 16;
-  drawHeadIcon(ctx, rx, yc - 62, 38, d);
+  drawHeadIcon(ctx, rx, yc - 32, 40, d);
   ctx.textBaseline = "middle";
-  if (d.dia) txt(K, d.dia, rx, yc + 24, 54, rw, "center", true);
-  if (d.bit) bitBadge(ctx, rx, yc + 76, rw + 4, 42, "＋" + d.bit, 30);
+  if (d.bit) bitBadge(ctx, rx, yc + 44, rw + 4, 46, d.bit, 34);
 
   // 材質・用途・頭の形と、右にメモ
   const ry = (YB + Y1) / 2, rest = [d.material, d.use, d.head].filter(Boolean).join("・");
@@ -546,6 +710,32 @@ function drawLabel(ctx, y0, d, H) {
 
 function renderLabel(d, paper) {
   const copies = paper.copies;
+  if (paper.uniW) {
+    // 大きさをそろえる：どのビスも 幅 uniW mm × 高さ 30mm の横のラベル
+    if (paper.uniH && paper.uniH < 20) {
+      const { c, ctx } = sizedCanvas(paper.uniW * MM, paper.uniH * MM);
+      drawLabelMini(ctx, d, Math.round(paper.uniW * MM));
+      return c;
+    }
+    const low = paper.uniH && paper.uniH < 30;
+    const { c, ctx } = sizedCanvas(paper.uniW * MM, low ? paper.uniH * MM : BASE_H);
+    drawLabelDesign(ctx, d, Math.round(paper.uniW * MM), true, low);
+    return c;
+  }
+  if (paper.style === "tag") {
+    // タグ：どの長さのビスも 幅 48mm × 高さ 25mm。切れ目のある紙では、1 枚の高さに合わせて縮めて、まん中に置く
+    const cut = paper.mode === "cut", cell = cut ? Math.round(paper.labelH * DOTS_PER_MM) : TAG_H, G = cut ? Math.round(paper.gap * DOTS_PER_MM) : 0;
+    const s = Math.min(1, cell / TAG_H);
+    const { c, ctx } = newCanvas(cell * copies + G * (copies - 1));
+    for (let i = 0; i < copies; i++) {
+      ctx.save();
+      ctx.translate(THERMAL_WIDTH * (1 - s) / 2, i * (cell + G) + (cell - TAG_H * s) / 2); ctx.scale(s, s);
+      drawLabelTag(ctx, d, THERMAL_WIDTH);
+      ctx.restore();
+      if (!cut && i > 0) dashedLine(ctx, i * cell);
+    }
+    return c;
+  }
   if (isLong(d)) {
     // 45mm より長いビス：紙の送り方向に長い、縦長のラベル（ビスは実寸）
     const Hd = tallHeight(d);
@@ -618,7 +808,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-04a";
+const VERSION = "2026-12-04b";
 let mode = "roll", tab = "label", favs = [], shop = [];
 
 /* ---- 「印刷へ送る」: iPhone の共有の画面に、ラベルの画像を渡す ---- */
@@ -649,7 +839,7 @@ function today() {
 function readForm() { const d = {}; FIELDS.forEach(f => d[f] = $(f).value.trim()); return d; }
 function readPaper() {
   return { mode, labelH: num($("labelH").value, 30, 15, 120), gap: num($("gap").value, 0, 0, 10),
-           copies: Math.round(num($("copies").value, 1, 1, 20)) };
+           copies: Math.round(num($("copies").value, 1, 1, 20)), style: $("style").value };
 }
 function update() {
   try {
@@ -740,7 +930,7 @@ function drawShop() {
 }
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ favs, shop, mode, tab, labelH: $("labelH").value, gap: $("gap").value }));
+    localStorage.setItem(KEY, JSON.stringify({ favs, shop, mode, tab, labelH: $("labelH").value, gap: $("gap").value, style: $("style").value }));
   } catch (e) { /* 保存できない環境でもそのまま使える */ }
 }
 function load() {
@@ -751,6 +941,7 @@ function load() {
       if (Array.isArray(s.shop)) shop = s.shop;
       if (s.labelH) $("labelH").value = s.labelH;
       if (s.gap) $("gap").value = s.gap;
+      if (s.style === "tag") $("style").value = "tag";
       return;
     }
   } catch (e) { /* 下の初期値を使う */ }
@@ -767,7 +958,7 @@ setType("コーススレッド"); setSel("dia", "3.8"); setSel("len", "32");
 setSel("head", "皿"); setSel("material", "ユニクロ");
 $("memo").value = "";
 drawFavs(); drawShop();
-FIELDS.concat(["labelH", "gap", "copies"]).forEach(id => $(id).addEventListener("input", update));
+FIELDS.concat(["labelH", "gap", "copies", "style"]).forEach(id => $(id).addEventListener("input", update));
 $("type").addEventListener("change", () => {
   const t = $("type").value;
   const h = /トラス/.test(t) ? "トラス" : /なべ/.test(t) ? "なべ" : /コーススレッド/.test(t) ? "ラッパ"
@@ -826,21 +1017,50 @@ function printSet() {
   set.forEach(([dia, lens]) => lens.forEach(len => list.push(Object.assign({}, d, { dia, len: String(len), bit: bitFor(d.type, dia), memo: "" }))));
   printA4(list);
 }
-function printA4(list) {
+/** 手持ちのビス（七塚さんの表・2026-12-04）。種類, 太さ, 長さ, 色・材質, ビット, 頭の形, メモ, これから買う印（1） */
+const OWNED = [
+  ["トラスタッピング", "4", 8, "ユニクロ", 2, "トラス", ""], ["トラスタッピング", "4", 10, "ユニクロ", 2, "トラス", ""], ["トラスタッピング", "4", 12, "ユニクロ", 2, "トラス", ""],
+  ["トラスタッピング", "4", 16, "ユニクロ", 2, "トラス", "", 1], ["トラスタッピング", "4", 20, "ユニクロ", 2, "トラス", "", 1],
+  ["トラスタッピング", "3", 10, "ユニクロ", 1, "トラス", ""], ["トラスタッピング", "3", 10, "黒", 1, "トラス", ""], ["トラスタッピング", "3", 12, "ユニクロ", 1, "トラス", ""],
+  ["皿タッピング", "3", 10, "ユニクロ", 2, "皿", ""], ["皿タッピング", "3.5", 16, "ユニクロ", 2, "皿", "", 1], ["皿タッピング", "3.5", 20, "ユニクロ", 2, "皿", "", 1], ["サッシ木ネジ", "3.1", 20, "ステンレス", 2, "皿", "刻みなし"],
+  ["スリムネジ", "3.5", 13, "三価クロメート", 2, "皿", ""], ["スリムネジ", "3.5", 20, "銀色", 2, "皿", ""], ["スリムネジ", "3.5", 20, "鉄・クロメート", 2, "皿", "金色っぽい方"], ["スリムネジ", "3.5", 25, "銀色", 2, "皿", "", 1],
+  ["スリムネジ", "3.5", 30, "銀色", 2, "皿", ""], ["スリムネジ", "3.5", 35, "銀色", 2, "皿", ""], ["スリムネジ", "3.5", 65, "ステンレス", 2, "皿", ""],
+  ["スリムネジ", "3.3", 40, "ステンレス", 2, "皿", "頭が大きい方"], ["スリムネジ", "3.3", 40, "ステンレス", 2, "皿", "頭が小さい方"],
+  ["スリムネジ", "3.3", 45, "ステンレス", 2, "皿", ""], ["スリムネジ", "3.3", 50, "ステンレス", 2, "皿", ""], ["スリムネジ", "3.8", 55, "銀色", 2, "皿", "", 1],
+  ["極細ビス", "2.6", 20, "鉄・クロメート", 1, "皿", "頭の径4.2"], ["極細ビス", "2.6", 25, "鉄・クロメート", 1, "皿", ""], ["極細ビス", "2.6", 30, "鉄・クロメート", 1, "皿", "", 1], ["極細ビス", "2.6", 35, "鉄・クロメート", 1, "皿", "", 1],
+  ["ミニビス", "2.0", 13, "鉄・クロメート", 1, "皿", ""], ["ミニビス", "2.0", 16, "鉄・クロメート", 1, "皿", ""], ["ミニビス", "2.0", 20, "鉄・クロメート", 1, "皿", ""], ["ミニビス", "2.0", 25, "鉄・クロメート", 1, "皿", ""],
+  ["コーススレッド", "3.3", 16, "黒", 2, "フレキ", "細軸"], ["コーススレッド", "3.3", 40, "黒", 2, "フレキ", "頭が小さい"],
+  ["コーススレッド", "3.8", 25, "黒", 2, "ラッパ", "別メーカー"], ["コーススレッド", "3.8", 32, "黒", 2, "ラッパ", "別メーカー"],
+  ["コーススレッド", "3.8", 65, "黒", 2, "フレキ", "スリム"], ["コーススレッド", "4.2", 65, "黒", 2, "フレキ", "太い"],   // 黒の 65 は太さが 2 つ（3.8 と 4.2）。4.2 は 2026-12-04 に追加（頭は見立て）
+  ["コーススレッド", "3.8", 75, "黒", 2, "フレキ", ""],
+  ...[25, 28, 32, 38, 45, 57, 65].map(l => ["コーススレッド（太軸）", "4.2", l, "鉄・ユニクロ", 2, "ラッパ", ""]),
+  ["コーススレッド（太軸）", "4.2", 75, "鉄・ユニクロ", 2, "ラッパ", ""],
+  ["コーススレッド（太軸）", "4.8", 90, "ユニクロ", 2, "ラッパ", ""], ["コーススレッド（太軸）", "4.8", 120, "ユニクロ", 2, "ラッパ", ""]
+].map(r => ({ type: r[0], dia: r[1], len: String(r[2]), material: r[3], bit: r[4] + "番", head: r[5], memo: r[6], use: "", buy: !!r[7] }));   // buy：これから買うビス（ラベルだけ先に貼っておく）
+function printA4(list, keep) {   // keep：並べかえず、表の順のまま（手持ちのビスは種類ごと）
   const box = $("sheet"); box.textContent = "";
   if (!Array.isArray(list)) list = favs;
   if (!list.length) { $("a4Note").textContent = "よく使うビスがまだありません。先に保存してください。"; return; }
   const n = Math.round(num($("copies").value, 1, 1, 20));
+  const sz = $("a4Size").value.split("x"), uniW = num(sz[0], 0, 0, 48), uniH = num(sz[1], 30, 15, 30), gap = uniH < 30 ? 0 : 1;
   const imgs = []; let tall = false;
   // 短いビスから順に（同じ長さなら細い順）。45mm までの横のラベルが先、長いビスの縦長のラベルがあとに並ぶ
   const v = x => { const n = parseFloat(x); return isFinite(n) ? n : 9999; };
-  list.slice().sort((a, b) => v(a.len) - v(b.len) || v(a.dia) - v(b.dia)).forEach(d => {
-    const url = renderLabel(Object.assign({ bit: "2番" }, d), { mode: "roll", copies: 1 }).toDataURL("image/png");
+  // そろえるモードは A4 にできるだけ多く入れる：紙の余白を小さくして、横のすき間をなくす（40mm は横 5 枚 × 9 段 = 45 枚）
+  let ps = $("pageStyle"); if (!ps) { ps = document.createElement("style"); ps.id = "pageStyle"; document.head.append(ps); }
+  // 行を確実に 9 段入れるため、格子（grid）で並べる（ふつうの並べ方だと 8 段で改ページされた）
+  ps.textContent = uniW ? "@page{size:A4;margin:5mm 4.5mm}@media print{#sheet{display:grid!important;grid-template-columns:repeat(" + Math.floor(201 / uniW) + "," + uniW + "mm);row-gap:" + gap + "mm}#sheet img{width:" + uniW + "mm!important;height:" + uniH + "mm!important;display:block!important;margin:0!important}}"
+    // 長さに合わせるとき：高さがばらばらなので、縦 4 列に上からつめて並べる（段で並べるより紙のむだが少ない）
+    : "@media print{#sheet{columns:4;column-gap:1mm;column-fill:auto}#sheet img{display:block!important;margin:0 0 1.5mm 0!important;break-inside:avoid}#sheet br{display:none}}";
+  COLOR = !!$("a4Color").value; SCALE = 3;
+  (keep ? list : list.slice().sort((a, b) => v(a.len) - v(b.len) || v(a.dia) - v(b.dia))).forEach(d => {
+    const url = renderLabel(Object.assign({ bit: "2番" }, d), { mode: "roll", copies: 1, uniW, uniH }).toDataURL("image/png");
     // 縦長のラベルは新しい段から始める（横のラベルの段にすき間を作らない）
-    if (isLong(d) && !tall && imgs.length) box.append(document.createElement("br"));
+    if (!uniW && isLong(d) && !tall && imgs.length) box.append(document.createElement("br"));
     tall = isLong(d);
-    for (let i = 0; i < n; i++) { const im = new Image(); im.alt = ""; im.src = url; box.append(im); imgs.push(im); }
+    for (let i = 0; i < n; i++) { const im = new Image(); im.alt = ""; im.src = url; if (uniW) { im.style.width = uniW + "mm"; im.style.margin = "0 0 1mm 0"; } box.append(im); imgs.push(im); }
   });
+  COLOR = false; SCALE = 1;
   // 画像の読み込みを待ってから印刷画面を開く（待ちすぎないよう 1.5 秒で打ち切る）
   let done = false;
   const go = () => { if (!done) { done = true; window.print(); } };
@@ -849,6 +1069,7 @@ function printA4(list) {
 }
 $("printA4").addEventListener("click", () => printA4(favs));
 $("printSet").addEventListener("click", printSet);
+$("printOwned").addEventListener("click", () => printA4(OWNED, !!$("a4Size").value));   // そろえるときは表の順、長さに合わせるときは短い順（高さの近いラベルが同じ段に並び、紙のむだが少ない）
 
 /* ---- Web アプリとしての部分 ---- */
 if (CAN_SHARE) {

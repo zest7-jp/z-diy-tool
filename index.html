@@ -466,10 +466,19 @@ function bitBadge(ctx, cx, cy, w, h, text, px) {
   ctx.textBaseline = "middle"; labelTxt(ctx, "#fff", text, cx, cy + 1, px, w - 8, "center");
   ctx.fillStyle = "#000";
 }
+/** 頭の下の、ネジ山のない所（軸）の長さを mm で返す。
+ *  スリムビス：30mm 以上で 5〜10mm。コーススレッド：45mm 以上は半ネジ（長さの 5 分の 1、8mm 以上）。それより短い物は全部ネジ山。
+ *  種類かメモに「全ネジ」とあれば軸なし、「半ネジ」とあれば軸あり（自分で決めたいとき用） */
+function shankMm(d) {
+  const t = (d.type || "") + " " + (d.memo || ""), lv = parseFloat(d.len);
+  if (!isFinite(lv) || /全ネジ/.test(t)) return 0;
+  if (/スリム/.test(d.type || "") && lv >= 30) return Math.min(10, Math.max(5, lv * 0.15));
+  if ((/コーススレッド/.test(d.type || "") && lv >= 45) || /半ネジ/.test(t)) return Math.max(Math.min(8, lv * 0.4), lv * 0.2);
+  return 0;
+}
 function screwOpt(d) { return { blunt: /小ネジ|ボルト/.test(d.type || ""), nail: /釘/.test(d.type || ""),
   coarse: /コーススレッド/.test(d.type || ""), slim: /スリム|極細|ミニ/.test(d.type || ""),
-  // 軸の長さは 5〜10mm（長いビスほど長い）。30mm より短いものは全部ネジ山
-  shank: /スリム/.test(d.type || "") && parseFloat(d.len) >= 30 ? Math.round(Math.min(10, Math.max(5, parseFloat(d.len) * 0.15)) * MM) : 0 }; }
+  shank: Math.round(shankMm(d) * MM) }; }
 
 /* カラー（A4 の紙だけ）：題の帯は種類の色、ビスの絵は材質の色。字は黒のまま。感熱紙は白黒なので使わない */
 let COLOR = false, MINI_INK = true;
@@ -858,7 +867,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-04l";
+const VERSION = "2026-12-04m";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 

@@ -490,7 +490,7 @@ function shankMm(d) {
   if (!isFinite(lv) || /全ネジ/.test(t)) return 0;
   if (/スリム/.test(d.type || "") && lv >= 30) return Math.min(10, Math.max(5, lv * 0.15));
   // 極細ビスは、頭の下にななめの細かい筋（ローレット）の部分がある。長さの 3 割（七塚さん 2026-12-05：少し短く）
-  if (/極細/.test(d.type || "") && lv >= 20) return lv * 0.3;
+  if (/極細/.test(d.type || "") && lv >= 12) return lv * 0.3;   // 16mm の短い物にも出す（七塚さん 2026-12-05）
   // コーススレッドは 38mm から半ネジ（実物の 40mm は、頭の下 7〜8mm にネジ山がない）
   if ((/コーススレッド/.test(d.type || "") && lv >= 38) || /半ネジ/.test(t)) return Math.max(Math.min(8, lv * 0.4), lv * 0.2);
   return 0;
@@ -886,7 +886,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-05a";
+const VERSION = "2026-12-05b";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 

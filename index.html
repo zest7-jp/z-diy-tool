@@ -374,10 +374,11 @@ function drawScrew(ctx, x, y, w, h, head, fill, stroke, opt) {
   const top = y + hh, end = y + h;
   const tipLen = opt.blunt ? 0 : w * 0.4;
   // ネジ山：コーススレッドは粗く大きく、ほかは細かく
-  const tipStart = end - tipLen, step = opt.blunt ? 5 : opt.coarse ? Math.max(6, Math.min(10, w * 0.22)) : Math.max(5, Math.min(8, w * 0.22)),
-    tooth = opt.nail ? 0 : (opt.blunt ? 3 : opt.coarse ? Math.max(3, Math.min(5, w * 0.12)) : Math.max(3, Math.min(6, w * 0.16)));
+  // 極細ビスの先のネジ山は、山の間が広くて高い（実物は 1.5mm おきくらい）
+  const tipStart = end - tipLen, step = opt.knurl && opt.shank ? 12 : opt.blunt ? 5 : opt.coarse ? Math.max(6, Math.min(10, w * 0.22)) : Math.max(5, Math.min(8, w * 0.22)),
+    tooth = opt.nail ? 0 : (opt.knurl && opt.shank ? 5 : opt.blunt ? 3 : opt.coarse ? Math.max(3, Math.min(5, w * 0.12)) : Math.max(3, Math.min(6, w * 0.16)));
   // スリムビスは、頭に近いところがネジ山のない軸（材を引き寄せて押さえる部分）。軸はネジ山の谷よりほんの少しだけ太い
-  const shank = tooth && opt.shank ? Math.min(opt.shank, Math.max(0, tipStart - top - 24)) : 0;
+  const shank = tooth && opt.shank ? Math.min(opt.shank, Math.max(0, tipStart - top - (opt.knurl ? 36 : 24))) : 0;
   const th0 = top + 4 + shank, ss = shank ? sw + tooth * 0.25 : sw, nk = shank ? Math.min(2, shank / 2) : 0;
   ctx.beginPath(); ctx.moveTo(cx - ss, top); ctx.lineTo(cx + ss, top);
   let yy = tooth ? th0 : top;
@@ -390,6 +391,21 @@ function drawScrew(ctx, x, y, w, h, head, fill, stroke, opt) {
   if (tooth) { while (yy - step >= th0) { ctx.lineTo(cx - sw - tooth, yy - step * 0.65); ctx.lineTo(cx - sw, yy - step); yy -= step; } }
   if (shank) ctx.lineTo(cx - ss, th0 - nk);
   ctx.closePath(); ctx.fill(); ctx.stroke();
+  // ラッパ頭：頭と軸は、なめらかにつながっている。さかいめの線を消す（中の色で上からなぞる）
+  if (/ラッパ/.test(hd)) {
+    const lw = ctx.lineWidth, keep = ctx.strokeStyle;
+    ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = lw + 1.5; ctx.lineCap = "butt";
+    ctx.beginPath(); ctx.moveTo(cx - ss + lw / 2, top); ctx.lineTo(cx + ss - lw / 2, top); ctx.stroke();
+    ctx.strokeStyle = keep; ctx.lineWidth = lw;
+  }
+  // 極細ビス：頭の下の軸に、ななめの細かい筋（ローレット）を入れる
+  if (shank && opt.knurl) {
+    const dark = /^#0{3,6}$/.test(String(ctx.fillStyle));
+    ctx.save(); ctx.beginPath(); ctx.rect(cx - ss + 1, top + 2, ss * 2 - 2, shank - 1); ctx.clip();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = dark ? "#fff" : "#000";
+    for (let q = top - ss * 2; q < top + shank + 4; q += 4) { ctx.beginPath(); ctx.moveTo(cx - ss, q + ss * 1.6); ctx.lineTo(cx + ss, q); ctx.stroke(); }
+    ctx.restore();
+  }
 }
 
 /** 頭を真上から見た図の中に太さを入れる。なべ・トラスは輪つき、六角は六角形。黒いビスは黒く塗って白抜き */
@@ -473,12 +489,15 @@ function shankMm(d) {
   const t = (d.type || "") + " " + (d.memo || ""), lv = parseFloat(d.len);
   if (!isFinite(lv) || /全ネジ/.test(t)) return 0;
   if (/スリム/.test(d.type || "") && lv >= 30) return Math.min(10, Math.max(5, lv * 0.15));
-  if ((/コーススレッド/.test(d.type || "") && lv >= 45) || /半ネジ/.test(t)) return Math.max(Math.min(8, lv * 0.4), lv * 0.2);
+  // 極細ビスは、頭の下にななめの細かい筋（ローレット）の部分がある。長さの 3 割（七塚さん 2026-12-05：少し短く）
+  if (/極細/.test(d.type || "") && lv >= 20) return lv * 0.3;
+  // コーススレッドは 38mm から半ネジ（実物の 40mm は、頭の下 7〜8mm にネジ山がない）
+  if ((/コーススレッド/.test(d.type || "") && lv >= 38) || /半ネジ/.test(t)) return Math.max(Math.min(8, lv * 0.4), lv * 0.2);
   return 0;
 }
 function screwOpt(d) { return { blunt: /小ネジ|ボルト/.test(d.type || ""), nail: /釘/.test(d.type || ""),
   coarse: /コーススレッド/.test(d.type || ""), slim: /スリム|極細|ミニ/.test(d.type || ""),
-  shank: Math.round(shankMm(d) * MM) }; }
+  knurl: /極細/.test(d.type || ""), shank: Math.round(shankMm(d) * MM) }; }
 
 /* カラー（A4 の紙だけ）：題の帯は種類の色、ビスの絵は材質の色。字は黒のまま。感熱紙は白黒なので使わない */
 let COLOR = false, MINI_INK = true;
@@ -867,7 +886,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-04m";
+const VERSION = "2026-12-05a";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 

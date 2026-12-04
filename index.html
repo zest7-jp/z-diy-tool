@@ -67,7 +67,7 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 .item b{font-weight:700}
 .item span{color:var(--muted);margin-left:8px}
 .empty{color:var(--muted);font-size:14px;margin:0}
-.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:2;background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:5px;box-shadow:0 0 0 8px var(--bg)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:2;background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:5px;box-shadow:0 0 0 8px var(--bg)}
 .tabs button{border:0;border-radius:999px;background:transparent;color:var(--muted);padding:13px 6px;font-size:17px;font-weight:800;letter-spacing:.04em}
 .tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -108,7 +108,6 @@ details[open] summary{margin-bottom:10px}
   <div class="tabs" role="group" aria-label="画面の切り替え">
     <button type="button" id="tabPrint" aria-pressed="true">印刷</button>
     <button type="button" id="tabEdit" aria-pressed="false">編集</button>
-    <button type="button" id="tabShop" aria-pressed="false">買い出し</button>
   </div>
 
   <section class="out" aria-labelledby="h-out" id="out">
@@ -137,6 +136,16 @@ details[open] summary{margin-bottom:10px}
       </details>
     </section>
 
+    <section aria-labelledby="h-list">
+      <details id="shopBox">
+        <summary id="h-list">買い出し・あとで買う（<span id="shopCount">0</span> 種類）</summary>
+        <p class="note">🛒 をつけたビスの一覧です。買ったら「買った」を押すと、ここから消えます。名前を押すと、そのビスのラベルが上に出ます。</p>
+        <div class="rows" id="shopRows"></div>
+        <p class="empty" id="shopEmpty" hidden>まだ何もありません。ビスの行の 🛒 を押すと、ここに入ります。</p>
+        <button type="button" id="shopPrint">この一覧を紙に刷る（上に出す）</button>
+        <button type="button" id="shopClear">リストを空にする</button>
+      </details>
+    </section>
   </div>
 
   <div class="view" id="viewEdit" hidden>
@@ -195,15 +204,6 @@ details[open] summary{margin-bottom:10px}
     </section>
   </div>
 
-  <div class="view" id="viewShop" hidden>
-    <section aria-labelledby="h-list">
-      <h2 id="h-list">買い出しリスト</h2>
-      <div class="rows" id="shopRows"></div>
-      <p class="note">あとで買うビスの一覧です。買ったら「買った」を押すと、ここから消えます。名前を押すと、そのビスのラベルを出せます。</p>
-      <p class="empty" id="shopEmpty" hidden>まだ何もありません。「印刷」の画面で、ビスの行の 🛒 を押すと、ここに入ります。</p>
-      <button type="button" id="shopClear">リストを空にする</button>
-    </section>
-  </div>
 
   <section aria-labelledby="h-paper" hidden>
     <h2 id="h-paper">シール紙</h2>
@@ -479,7 +479,20 @@ function titleBand(ctx, d, x0, y0, x1, y1, px) {
   const c = typeColor(d);
   if (c) { ctx.fillStyle = c; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
   ctx.textBaseline = "middle";
-  labelTxt(ctx, c ? "#fff" : "#000", d.type || "ビス", x0 + 12, (y0 + y1) / 2 + 2, px, x1 - x0 - 24);
+  // 種類のすぐ横に、色・材質をかっこで出す（例：トラスタッピング（黒））。入りきらなければ、全体を小さくする
+  const col = c ? "#fff" : "#000", name = d.type || "ビス", mat = d.material ? "（" + d.material + "）" : "";
+  const maxW = x1 - x0 - 24, y = (y0 + y1) / 2 + 2;
+  let f = px, w1, w2;
+  for (;;) {
+    setFont(ctx, f, true); w1 = ctx.measureText(name).width;
+    setFont(ctx, Math.round(f * 0.86), true); w2 = mat ? ctx.measureText(mat).width : 0;
+    if (w1 + w2 <= maxW || f <= 15) break;
+    f -= 1;
+  }
+  if (w1 + w2 > maxW) { labelTxt(ctx, col, name + mat, x0 + 12, y, f, maxW); return; }   // それでも入らなければ、切って出す
+  ctx.fillStyle = col; ctx.textAlign = "left";
+  setFont(ctx, f, true); ctx.fillText(name, x0 + 12, y);
+  if (mat) { setFont(ctx, Math.round(f * 0.86), true); ctx.fillText(mat, x0 + 12 + w1, y); }
 }
 
 /** 横のラベル（幅 Wd × 高さ 240）。上から：種類 → 長さ・太さ・ビット（黒地に白）→ ビスの絵（実寸）→ 目盛り → 材質など */
@@ -531,7 +544,7 @@ function drawLabelDesign(ctx, d, Wd, fit, low) {
 
   // 材質・用途・頭の形（小さく 1 行）と、右にメモ
   ctx.textBaseline = "middle";
-  const ry = (YC + Y1) / 2 - 1, rest = [d.material, d.use, d.head].filter(Boolean).join("・");
+  const ry = (YC + Y1) / 2 - 1, rest = [d.use, d.head].filter(Boolean).join("・");
   let mw = 0;
   if (d.memo) mw = txt(K, d.memo, X1 - 10, ry, 15, (X1 - X0) * 0.42, "right") + 14;
   if (rest) txt(K, rest, X0 + 10, ry, 15, X1 - X0 - 20 - mw);
@@ -680,7 +693,7 @@ function drawLabelTall(ctx, d) {
   if (d.bit) bitBadge(ctx, rx, yc + 44, rw + 4, 46, d.bit, 34);
 
   // 材質・用途・頭の形と、右にメモ
-  const ry = (YB + Y1) / 2, rest = [d.material, d.use, d.head].filter(Boolean).join("・");
+  const ry = (YB + Y1) / 2, rest = [d.use, d.head].filter(Boolean).join("・");
   let mw = 0;
   if (d.memo) mw = txt(K, d.memo, X1 - 10, ry, 16, (X1 - X0) * 0.42, "right") + 14;
   if (rest) txt(K, rest, X0 + 10, ry, 16, X1 - X0 - 20 - mw);
@@ -812,7 +825,8 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-04e";
+const VERSION = "2026-12-04g";
+let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 
 /* ---- 「印刷へ送る」: iPhone の共有の画面に、ラベルの画像を渡す ---- */
@@ -848,12 +862,12 @@ function readPaper() {
 function update() {
   try {
     const paper = readPaper();
-    const c = tab === "shop" ? renderShop(shop, paper) : renderLabel(readForm(), paper);
+    const c = previewShop ? renderShop(shop, paper) : renderLabel(readForm(), paper);
     const w = c.width, h = c.height;
     const url = toMonochromePng(c);
     $("img").src = url;
     // 押したその場で共有を呼べるように、画像のファイルを先に作っておく
-    shareFile = CAN_SHARE ? pngFile(url, tab === "shop" ? "diy-kaidashi.png" : "diy-label.png") : null;
+    shareFile = CAN_SHARE ? pngFile(url, previewShop ? "diy-kaidashi.png" : "diy-label.png") : null;
     $("sizeNote").textContent = "画像の大きさ：" + w + " × " + h + " ドット（縦 約 " + Math.round(h / DOTS_PER_MM) + "mm）";
   } catch (e) {
     shareFile = null;
@@ -865,7 +879,7 @@ function send() {
   const note = $("sendNote");
   note.textContent = "";
   if (!shareFile) { note.textContent = "画像がまだありません。"; return; }
-  if (tab !== "shop") addHist(readForm(), readPaper().copies);
+  if (!previewShop) addHist(readForm(), readPaper().copies);
   let p;
   try { p = navigator.share({ files: [shareFile] }); } catch (e) { p = Promise.reject(e); }
   p.catch(e => {
@@ -883,10 +897,9 @@ function setTab(t) {
   tab = t;
   $("tabPrint").setAttribute("aria-pressed", String(t === "print"));
   $("tabEdit").setAttribute("aria-pressed", String(t === "edit"));
-  $("tabShop").setAttribute("aria-pressed", String(t === "shop"));
   $("viewPrint").hidden = t !== "print";
   $("viewEdit").hidden = t !== "edit";
-  $("viewShop").hidden = t !== "shop";
+  $("out").hidden = t === "edit";   // 編集の画面では、印刷の画像を出さない
 }
 /* 一覧にない規格は「（自分で入れる…）」から足せる。足したものは覚えておいて、次に開いたときも選べる */
 const OTHER = "__other", CUSTOM_IDS = ["type", "dia", "len", "head", "material"];
@@ -931,6 +944,7 @@ function mkBtn(text, cls, fn, aria) {
 }
 /** 保存してあるビスを入力欄に入れて、下に画像を出す（よく使うビス・履歴で共通） */
 function applyScrew(d) {
+  previewShop = false;
   $("memo").value = d.memo || "";
   setSel("dia", d.dia); setSel("head", d.head); setSel("use", d.use); setSel("bit", d.bit === undefined ? "2番" : d.bit);
   setSel("len", d.len);
@@ -1006,11 +1020,14 @@ function drawShop() {
   shop.forEach((it, i) => {
     const row = document.createElement("div"); row.className = "row";
     // 名前を押すと、ビス管理の画面でそのラベルを出す（昔の「自由に書いた品名」は押せない）
-    const b = mkBtn(it.name, "use", () => { if (it.d) { setTab("print"); applyScrew(it.d); } });
+    const b = mkBtn(it.name, "use", () => { if (it.d) applyScrew(it.d); });
     if (!it.d) b.disabled = true;
     row.append(b, mkBtn("買った", "del", () => { shop.splice(i, 1); redrawLists(); update(); }, it.name + " を買った（リストから消す）"));
     box.append(row);
   });
+  $("shopCount").textContent = shop.length;
+  $("shopPrint").hidden = shop.length === 0;
+  if (!shop.length) previewShop = false;
   $("shopEmpty").hidden = shop.length > 0;
   $("shopClear").hidden = shop.length === 0;
 }
@@ -1048,7 +1065,7 @@ setSel("head", "皿"); setSel("material", "ユニクロ");
 $("memo").value = "";
 drawFavs(); drawShop(); drawHist();
 $("histClear").addEventListener("click", () => { if (confirm("印刷の履歴を全部消します。よろしいですか？")) { hist = []; drawHist(); save(); } });
-FIELDS.concat(["labelH", "gap", "copies", "style"]).forEach(id => $(id).addEventListener("input", update));
+FIELDS.concat(["labelH", "gap", "copies", "style"]).forEach(id => $(id).addEventListener("input", () => { previewShop = false; update(); }));
 $("type").addEventListener("change", () => {
   const t = $("type").value;
   const h = /トラス/.test(t) ? "トラス" : /なべ/.test(t) ? "なべ" : /コーススレッド/.test(t) ? "ラッパ"
@@ -1068,8 +1085,8 @@ $("dia").addEventListener("change", () => { autoBit(); update(); });
 $("modeCut").addEventListener("click", () => { setMode("cut"); update(); });
 $("modeRoll").addEventListener("click", () => { setMode("roll"); update(); });
 $("tabPrint").addEventListener("click", () => { setTab("print"); redrawLists(); update(); });
-$("tabEdit").addEventListener("click", () => { setTab("edit"); update(); });
-$("tabShop").addEventListener("click", () => { setTab("shop"); update(); });
+$("tabEdit").addEventListener("click", () => { previewShop = false; setTab("edit"); update(); });
+$("shopPrint").addEventListener("click", () => { previewShop = true; update(); $("out").scrollIntoView({ behavior: "smooth", block: "start" }); });
 $("saveFav").addEventListener("click", () => {
   const d = readForm();
   const name = favName(d);

@@ -106,8 +106,8 @@ details[open] summary{margin-bottom:10px}
   </section>
 
   <div class="tabs" role="group" aria-label="画面の切り替え">
-    <button type="button" id="tabPrint" aria-pressed="true">印刷</button>
     <button type="button" id="tabEdit" aria-pressed="false">編集</button>
+    <button type="button" id="tabPrint" aria-pressed="true">印刷</button>
   </div>
 
   <section class="out" aria-labelledby="h-out" id="out">
@@ -157,7 +157,7 @@ details[open] summary{margin-bottom:10px}
           <select id="style"><option value="">ふつう（ビスの絵は実寸・長いビスは縦長）</option><option value="wide">横長（長いビスも横向き・袋に横に入れる用）</option><option value="tag">タグ（ケース用・幅 48mm × 高さ 25mm）</option></select>
         </label>
         <label class="full">刷る大きさ（袋に入りきらないとき）
-          <select id="shrink"><option value="1">100%（実寸）</option><option value="0.95">95%</option><option value="0.92">92%</option><option value="0.9">90%</option><option value="0.85">85%</option></select>
+          <select id="shrink"><option value="1">100%（実寸）</option><option value="0.92">少し小さく（92%）</option></select>
         </label>
         <label class="full">ビスの種類
           <select id="type"><option>コーススレッド</option><option>スリムビス</option><option>極細ビス</option><option>ミニビス</option><option>細ビス（全ネジ）</option><option>皿タッピング</option><option>トラスタッピング</option><option>なべタッピング</option><option>木ネジ</option><option>ドリルビス</option><option>小ネジ</option><option>ボルト</option><option>釘</option></select>
@@ -425,6 +425,12 @@ function labelTxt(ctx, color, t, x, y, px, maxW, align, num) {
   const w = ctx.measureText(r.t).width; FAM = null; return w;
 }
 /** 「太さ × 長さ mm」を 1 行で書く。袋の表示（4×10）と同じ順で、長さがいちばん大きい。入らなければ全体を小さくする */
+function outlineText(ctx, t, x, y, px) {
+  ctx.save();
+  ctx.lineJoin = "round"; ctx.lineWidth = Math.max(2.5, px * 0.05); ctx.strokeStyle = "#000"; ctx.fillStyle = "#fff";
+  ctx.fillText(t, x, y); ctx.strokeText(t, x, y);
+  ctx.restore();
+}
 function sizeRun(ctx, d, x, yb, maxW, px) {
   const dia = d.dia ? String(d.dia) : "", len = String(d.len || ""), mmW = 30;
   let f = px, m;
@@ -439,7 +445,7 @@ function sizeRun(ctx, d, x, yb, maxW, px) {
   ctx.fillStyle = "#000"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
   let cx = x;
   if (dia) {
-    setFont(ctx, m.fd, true); ctx.fillText(dia, cx, yb); cx += m.w1 + 4;
+    setFont(ctx, m.fd, true); outlineText(ctx, dia, cx, yb, m.fd); cx += m.w1 + 4;
     setFont(ctx, m.fx, true); ctx.fillText("×", cx, yb - m.fd * 0.14); cx += m.w2 - 4;
   }
   setFont(ctx, f, true); ctx.fillText(len, cx, yb); cx += m.w3 + 5;
@@ -640,7 +646,7 @@ function drawLabelTag(ctx, d, Wd) {
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; FAM = NUM;
     let cx = x0; const yb = 137;
     if (dia) {
-      ctx.fillStyle = K; setFont(ctx, m.fd, true); ctx.fillText(dia, cx, yb); cx += m.w1;
+      setFont(ctx, m.fd, true); outlineText(ctx, dia, cx, yb, m.fd); cx += m.w1;
       ctx.fillStyle = typeColor(d) || K; setFont(ctx, m.fx, true); ctx.fillText("×", cx, yb - f * 0.14); cx += m.w2;
     }
     ctx.fillStyle = K; setFont(ctx, f, true); ctx.fillText(len, cx, yb); cx += m.w3 + 5;
@@ -694,7 +700,7 @@ function drawLabelTall(ctx, d) {
   if (d.dia) {
     const top = base - 0.74 * fz;   // 長さの数字のてっぺん
     setFont(ctx, 30, true); ctx.fillText("×", lx, top - 10);
-    setFont(ctx, fz, true); ctx.fillText(String(d.dia), lx + 1, top - 40);
+    setFont(ctx, fz, true); outlineText(ctx, String(d.dia), lx + 1, top - 40, fz);
   }
   FAM = null; ctx.textBaseline = "middle";
 
@@ -851,7 +857,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-04j";
+const VERSION = "2026-12-04k";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 

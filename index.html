@@ -60,6 +60,9 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 .row .use{flex:1;text-align:left;min-width:0;overflow-wrap:anywhere}
 .row .small{flex:none}
 .row .del{color:var(--danger);flex:none}
+.histSub{font-size:12px;font-weight:600;opacity:.75}
+.row .ico{flex:none;min-width:48px;padding-left:8px;padding-right:8px;font-size:19px;font-weight:800}
+.row .ico.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .item{flex:1;min-width:0;overflow-wrap:anywhere;padding:10px 0;border-bottom:1px solid var(--line)}
 .item b{font-weight:700}
 .item span{color:var(--muted);margin-left:8px}
@@ -109,9 +112,19 @@ details[open] summary{margin-bottom:10px}
 
   <div class="view" id="viewLabel">
     <section aria-labelledby="h-fav">
-      <h2 id="h-fav">よく使うビス（押すと下に画像が出ます）</h2>
+      <h2 id="h-fav">よく使うビス（押すと下に画像が出ます・🛒＝買い出しに入れる）</h2>
       <div class="rows" id="favs"></div>
       <p class="empty" id="favEmpty" hidden>まだ保存がありません。下で入力して「よく使うビスに保存」を押してください。</p>
+    </section>
+
+    <section aria-labelledby="h-hist">
+      <details id="histBox">
+        <summary id="h-hist">印刷の履歴（<span id="histCount">0</span> 種類）</summary>
+        <p class="note">「印刷へ送る」を押したビスが、新しい順に入ります。名前を押すと、そのビスが下に出ます。★＝よく使うビスに入れる、🛒＝買い出しに入れる。</p>
+        <div class="rows" id="hist"></div>
+        <p class="empty" id="histEmpty" hidden>まだ履歴がありません。</p>
+        <button type="button" id="histClear">履歴を全部消す</button>
+      </details>
     </section>
 
     <section aria-labelledby="h-form">
@@ -145,11 +158,10 @@ details[open] summary{margin-bottom:10px}
         <label class="full">メモ（空でもよい）
           <input id="memo" autocomplete="off">
         </label>
-        <label class="full">同じものを何枚
-          <input id="copies" inputmode="numeric" value="1" autocomplete="off">
-        </label>
       </div>
-      <button type="button" id="saveFav">よく使うビスに保存</button>
+      <input type="hidden" id="copies" value="1">
+      <button type="button" id="saveFav">★ よく使うビスに保存</button>
+      <button type="button" id="saveShop">🛒 買い出しに入れる（あとで買う）</button>
     </section>
 
     <section aria-labelledby="h-a4">
@@ -171,24 +183,11 @@ details[open] summary{margin-bottom:10px}
   </div>
 
   <div class="view" id="viewShop" hidden>
-    <section aria-labelledby="h-add">
-      <h2 id="h-add">買うものを足す</h2>
-      <div class="grid">
-        <label class="full">品名
-          <input id="shopName" list="shopList" autocomplete="off">
-          <datalist id="shopList"><option value="コーススレッド"><option value="スリムビス"><option value="針葉樹合板 12mm"><option value="シナ合板"><option value="2×4 材"><option value="1×4 材"><option value="木工用ボンド"><option value="サンドペーパー"><option value="チャック付き袋"><option value="マスキングテープ"></datalist>
-        </label>
-        <label class="full">数・サイズ（空でもよい）
-          <input id="shopQty" autocomplete="off">
-        </label>
-      </div>
-      <button type="button" class="primary" id="shopAdd">リストに足す</button>
-    </section>
-
     <section aria-labelledby="h-list">
       <h2 id="h-list">買い出しリスト</h2>
       <div class="rows" id="shopRows"></div>
-      <p class="empty" id="shopEmpty" hidden>まだ何もありません。上で品名を入れて足してください。</p>
+      <p class="note">あとで買うビスの一覧です。買ったら「買った」を押すと、ここから消えます。名前を押すと、そのビスのラベルを出せます。</p>
+      <p class="empty" id="shopEmpty" hidden>まだ何もありません。「ビス管理」で、ビスの行の 🛒 を押すと、ここに入ります。</p>
       <button type="button" id="shopClear">リストを空にする</button>
     </section>
   </div>
@@ -808,8 +807,8 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-04b";
-let mode = "roll", tab = "label", favs = [], shop = [];
+const VERSION = "2026-12-04c";
+let mode = "roll", tab = "label", favs = [], shop = [], hist = [];
 
 /* ---- 「印刷へ送る」: iPhone の共有の画面に、ラベルの画像を渡す ---- */
 let shareFile = null;
@@ -861,6 +860,7 @@ function send() {
   const note = $("sendNote");
   note.textContent = "";
   if (!shareFile) { note.textContent = "画像がまだありません。"; return; }
+  if (tab === "label") addHist(readForm(), readPaper().copies);
   let p;
   try { p = navigator.share({ files: [shareFile] }); } catch (e) { p = Promise.reject(e); }
   p.catch(e => {
@@ -894,22 +894,73 @@ function mkBtn(text, cls, fn, aria) {
   if (aria) b.setAttribute("aria-label", aria);
   b.addEventListener("click", fn); return b;
 }
+/** 保存してあるビスを入力欄に入れて、下に画像を出す（よく使うビス・履歴で共通） */
+function applyScrew(d) {
+  $("memo").value = d.memo || "";
+  setSel("dia", d.dia); setSel("head", d.head); setSel("use", d.use); setSel("bit", d.bit === undefined ? "2番" : d.bit);
+  setSel("len", d.len);
+  setSel("material", d.material);
+  setType(d.type);
+  update();
+  $("out").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+/* ---- 印刷の履歴：「印刷へ送る」を押したビスを、新しい順に 200 種類まで覚える。同じビスは 1 行にまとめて枚数を足す ---- */
+const HIST_MAX = 200;
+function histKey(d) { return FIELDS.map(f => d[f] || "").join("|"); }
+function addHist(d, copies) {
+  const k = histKey(d), i = hist.findIndex(h => histKey(h) === k);
+  const n = (i >= 0 ? hist[i].n || 0 : 0) + (copies || 1);
+  if (i >= 0) hist.splice(i, 1);
+  hist.unshift(Object.assign({}, d, { n, at: today() }));
+  if (hist.length > HIST_MAX) hist.length = HIST_MAX;
+  drawHist(); save();
+}
+/** ビス 1 種類の記録（入力欄と同じ項目だけ） */
+function screwOf(d) { const f = {}; FIELDS.forEach(k => f[k] = d[k] || ""); return f; }
+function redrawLists() { drawFavs(); drawHist(); drawShop(); }
+/** ★：よく使うビスに入れる・外す */
+function toggleFav(d) {
+  const name = favName(d), i = favs.findIndex(f => favName(f) === name);
+  if (i >= 0) favs.splice(i, 1); else favs.unshift(screwOf(d));
+  redrawLists(); save();
+}
+/** 🛒：買い出し（あとで買う）に入れる・外す。本数や残りの量は持たない（印だけ） */
+function toggleShop(d) {
+  const name = favName(d), i = shop.findIndex(it => it.name === name);
+  if (i >= 0) shop.splice(i, 1); else shop.push({ name, qty: "", d: screwOf(d) });
+  redrawLists(); update();
+}
+function icoBtn(text, on, fn, aria) { const b = mkBtn(text, "ico" + (on ? " on" : ""), fn, aria); b.setAttribute("aria-pressed", String(!!on)); return b; }
+function cartBtn(d, name) { const on = shop.some(it => it.name === name); return icoBtn("🛒", on, () => toggleShop(d), name + (on ? " を買い出しから外す" : " を買い出しに入れる")); }
+function drawHist() {
+  const box = $("hist"); box.textContent = "";
+  hist.forEach((d, i) => {
+    const name = favName(d) || "ビス";
+    const row = document.createElement("div"); row.className = "row";
+    const b = mkBtn(name, "use", () => applyScrew(d));
+    const sub = document.createElement("small"); sub.className = "histSub";
+    sub.textContent = [d.memo, (d.n || 1) + " 回", d.at].filter(Boolean).join("・");
+    b.append(document.createElement("br"), sub);
+    const inFav = favs.some(f => favName(f) === name);
+    row.append(b,
+      icoBtn("★", inFav, () => toggleFav(d), name + (inFav ? " をよく使うビスから外す" : " をよく使うビスに入れる")),
+      cartBtn(d, name),
+      mkBtn("削除", "del", () => { hist.splice(i, 1); drawHist(); save(); }, name + " を履歴から削除"));
+    box.append(row);
+  });
+  $("histCount").textContent = hist.length;
+  $("histEmpty").hidden = hist.length > 0;
+  $("histClear").hidden = hist.length === 0;
+}
 function drawFavs() {
   const box = $("favs"); box.textContent = "";
   favs.forEach((d, i) => {
     const name = favName(d) || "ビス";
     const row = document.createElement("div"); row.className = "row";
     row.append(
-      mkBtn(name, "use primary", () => {
-        $("memo").value = d.memo || "";
-        setSel("dia", d.dia); setSel("head", d.head); setSel("use", d.use); setSel("bit", d.bit === undefined ? "2番" : d.bit);
-        setSel("len", d.len);
-        setSel("material", d.material);
-        setType(d.type);
-        update();
-        $("out").scrollIntoView({ behavior: "smooth", block: "start" });
-      }),
-      mkBtn("削除", "del", () => { favs.splice(i, 1); drawFavs(); save(); }, name + " を削除")
+      mkBtn(name, "use primary", () => applyScrew(d)),
+      cartBtn(d, name),
+      mkBtn("削除", "del", () => { favs.splice(i, 1); redrawLists(); save(); }, name + " を削除")
     );
     box.append(row);
   });
@@ -919,10 +970,10 @@ function drawShop() {
   const box = $("shopRows"); box.textContent = "";
   shop.forEach((it, i) => {
     const row = document.createElement("div"); row.className = "row";
-    const txt = document.createElement("div"); txt.className = "item";
-    const b = document.createElement("b"); b.textContent = it.name; txt.append(b);
-    if (it.qty) { const s = document.createElement("span"); s.textContent = it.qty; txt.append(s); }
-    row.append(txt, mkBtn("削除", "del", () => { shop.splice(i, 1); drawShop(); update(); }, it.name + " を削除"));
+    // 名前を押すと、ビス管理の画面でそのラベルを出す（昔の「自由に書いた品名」は押せない）
+    const b = mkBtn(it.name, "use", () => { if (it.d) { setTab("label"); applyScrew(it.d); } });
+    if (!it.d) b.disabled = true;
+    row.append(b, mkBtn("買った", "del", () => { shop.splice(i, 1); redrawLists(); update(); }, it.name + " を買った（リストから消す）"));
     box.append(row);
   });
   $("shopEmpty").hidden = shop.length > 0;
@@ -930,7 +981,7 @@ function drawShop() {
 }
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ favs, shop, mode, tab, labelH: $("labelH").value, gap: $("gap").value, style: $("style").value }));
+    localStorage.setItem(KEY, JSON.stringify({ favs, shop, hist, mode, tab, labelH: $("labelH").value, gap: $("gap").value, style: $("style").value }));
   } catch (e) { /* 保存できない環境でもそのまま使える */ }
 }
 function load() {
@@ -939,6 +990,7 @@ function load() {
     if (s && Array.isArray(s.favs)) {
       favs = s.favs;
       if (Array.isArray(s.shop)) shop = s.shop;
+      if (Array.isArray(s.hist)) hist = s.hist;
       if (s.labelH) $("labelH").value = s.labelH;
       if (s.gap) $("gap").value = s.gap;
       if (s.style === "tag") $("style").value = "tag";
@@ -957,7 +1009,8 @@ setMode(mode); setTab(tab);
 setType("コーススレッド"); setSel("dia", "3.8"); setSel("len", "32");
 setSel("head", "皿"); setSel("material", "ユニクロ");
 $("memo").value = "";
-drawFavs(); drawShop();
+drawFavs(); drawShop(); drawHist();
+$("histClear").addEventListener("click", () => { if (confirm("印刷の履歴を全部消します。よろしいですか？")) { hist = []; drawHist(); save(); } });
 FIELDS.concat(["labelH", "gap", "copies", "style"]).forEach(id => $(id).addEventListener("input", update));
 $("type").addEventListener("change", () => {
   const t = $("type").value;
@@ -984,20 +1037,17 @@ $("saveFav").addEventListener("click", () => {
   const name = favName(d);
   const i = favs.findIndex(f => favName(f) === name);
   if (i >= 0) favs[i] = d; else favs.unshift(d);
-  drawFavs(); save();
+  redrawLists(); save();
   $("saveFav").textContent = "保存しました";
-  setTimeout(() => { $("saveFav").textContent = "よく使うビスに保存"; }, 1500);
+  setTimeout(() => { $("saveFav").textContent = "★ よく使うビスに保存"; }, 1500);
 });
-function addShop() {
-  const name = $("shopName").value.trim();
-  if (!name) { $("shopName").focus(); return; }
-  shop.push({ name, qty: $("shopQty").value.trim() });
-  $("shopName").value = ""; $("shopQty").value = "";
-  drawShop(); update(); $("shopName").focus();
-}
-$("shopAdd").addEventListener("click", addShop);
-["shopName", "shopQty"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") addShop(); }));
-$("shopClear").addEventListener("click", () => { shop = []; drawShop(); update(); });
+$("shopClear").addEventListener("click", () => { if (confirm("買い出しリストを空にします。よろしいですか？")) { shop = []; redrawLists(); update(); } });
+$("saveShop").addEventListener("click", () => {
+  const d = readForm(), name = favName(d);
+  if (!shop.some(it => it.name === name)) toggleShop(d);
+  $("saveShop").textContent = "買い出しに入れました";
+  setTimeout(() => { $("saveShop").textContent = "🛒 買い出しに入れる（あとで買う）"; }, 1500);
+});
 
 /* ---- A4 にまとめて印刷：よく使うビスを 1 枚ずつ並べて、プリンターの印刷画面を開く ---- */
 /** 種類ごとの、よく売られている大きさ（太さ × 長さ）。75mm 以上はあまり使わないので入れない。袋の表示とちがうものは「よく使うビス」に保存して刷る */

@@ -67,14 +67,14 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 .item b{font-weight:700}
 .item span{color:var(--muted);margin-left:8px}
 .empty{color:var(--muted);font-size:14px;margin:0}
-.tabs{display:grid;grid-template-columns:1fr 1fr;position:sticky;top:env(safe-area-inset-top);z-index:2;background:var(--bg);border-bottom:2px solid var(--line);padding-top:6px}
-.tabs button{border:0;border-radius:0;background:transparent;color:var(--muted);padding:12px 8px;border-bottom:4px solid transparent;margin-bottom:-2px}
-.tabs button[aria-pressed="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:2;background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:5px;box-shadow:0 0 0 8px var(--bg)}
+.tabs button{border:0;border-radius:999px;background:transparent;color:var(--muted);padding:13px 6px;font-size:17px;font-weight:800;letter-spacing:.04em}
+.tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .out{align-items:center}
 .out h2{align-self:flex-start}
-#img{width:100%;max-width:384px;height:auto;border:1px solid var(--line);background:#fff;image-rendering:pixelated;display:block}
+#img{width:auto;max-width:min(100%,384px);max-height:46vh;height:auto;border:1px solid var(--line);background:#fff;image-rendering:pixelated;display:block}
 .send{width:100%;font-size:18px;padding:14px 16px}
 .how{margin:0;font-weight:700;font-size:15px;align-self:flex-start}
 .ver{align-self:center;margin:0;font-size:12px;color:var(--muted)}
@@ -106,27 +106,40 @@ details[open] summary{margin-bottom:10px}
   </section>
 
   <div class="tabs" role="group" aria-label="画面の切り替え">
-    <button type="button" id="tabLabel" aria-pressed="true">ビス管理</button>
+    <button type="button" id="tabPrint" aria-pressed="true">印刷</button>
+    <button type="button" id="tabEdit" aria-pressed="false">編集</button>
     <button type="button" id="tabShop" aria-pressed="false">買い出し</button>
   </div>
 
-  <div class="view" id="viewLabel">
+  <section class="out" aria-labelledby="h-out" id="out">
+    <h2 id="h-out">いま印刷できる画像</h2>
+    <img id="img" alt="印刷する画像">
+    <button type="button" class="primary send" id="send" hidden>印刷へ送る</button>
+    <p class="how" id="how">①画像を長押しして写真に保存<br>②Luck Jingle の写真印刷から選択</p>
+    <p class="note" id="sendNote" role="status"></p>
+    <p class="note" id="sizeNote"></p>
+  </section>
+
+  <div class="view" id="viewPrint">
     <section aria-labelledby="h-fav">
-      <h2 id="h-fav">よく使うビス（押すと下に画像が出ます・🛒＝買い出しに入れる）</h2>
+      <h2 id="h-fav">よく使うビス（押すと上に画像が出ます・🛒＝買い出しに入れる）</h2>
       <div class="rows" id="favs"></div>
-      <p class="empty" id="favEmpty" hidden>まだ保存がありません。下で入力して「よく使うビスに保存」を押してください。</p>
+      <p class="empty" id="favEmpty" hidden>まだ保存がありません。「編集」で作って「★ よく使うビスに保存」を押してください。</p>
     </section>
 
     <section aria-labelledby="h-hist">
       <details id="histBox">
         <summary id="h-hist">印刷の履歴（<span id="histCount">0</span> 種類）</summary>
-        <p class="note">「印刷へ送る」を押したビスが、新しい順に入ります。名前を押すと、そのビスが下に出ます。★＝よく使うビスに入れる、🛒＝買い出しに入れる。</p>
+        <p class="note">「印刷へ送る」を押したビスが、新しい順に入ります。名前を押すと、そのビスが上に出ます。★＝よく使うビスに入れる、🛒＝買い出しに入れる。</p>
         <div class="rows" id="hist"></div>
         <p class="empty" id="histEmpty" hidden>まだ履歴がありません。</p>
         <button type="button" id="histClear">履歴を全部消す</button>
       </details>
     </section>
 
+  </div>
+
+  <div class="view" id="viewEdit" hidden>
     <section aria-labelledby="h-form">
       <h2 id="h-form">ラベルの中身</h2>
       <p class="note">ビスの絵と目盛りは実寸です。45mm までは横のラベル、それより長いビスは縦長のラベルになります。</p>
@@ -187,7 +200,7 @@ details[open] summary{margin-bottom:10px}
       <h2 id="h-list">買い出しリスト</h2>
       <div class="rows" id="shopRows"></div>
       <p class="note">あとで買うビスの一覧です。買ったら「買った」を押すと、ここから消えます。名前を押すと、そのビスのラベルを出せます。</p>
-      <p class="empty" id="shopEmpty" hidden>まだ何もありません。「ビス管理」で、ビスの行の 🛒 を押すと、ここに入ります。</p>
+      <p class="empty" id="shopEmpty" hidden>まだ何もありません。「印刷」の画面で、ビスの行の 🛒 を押すと、ここに入ります。</p>
       <button type="button" id="shopClear">リストを空にする</button>
     </section>
   </div>
@@ -208,14 +221,6 @@ details[open] summary{margin-bottom:10px}
     </div>
   </section>
 
-  <section class="out" aria-labelledby="h-out" id="out">
-    <h2 id="h-out">印刷する画像</h2>
-    <img id="img" alt="印刷する画像">
-    <button type="button" class="primary send" id="send" hidden>印刷へ送る</button>
-    <p class="how" id="how">①画像を長押しして写真に保存<br>②Luck Jingle の写真印刷から選択</p>
-    <p class="note" id="sendNote" role="status"></p>
-    <p class="note" id="sizeNote"></p>
-  </section>
   <p class="ver" id="ver"></p>
 </main>
 <div id="sheet" aria-hidden="true"></div>
@@ -807,8 +812,8 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-04d";
-let mode = "roll", tab = "label", favs = [], shop = [], hist = [];
+const VERSION = "2026-12-04e";
+let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 
 /* ---- 「印刷へ送る」: iPhone の共有の画面に、ラベルの画像を渡す ---- */
 let shareFile = null;
@@ -860,7 +865,7 @@ function send() {
   const note = $("sendNote");
   note.textContent = "";
   if (!shareFile) { note.textContent = "画像がまだありません。"; return; }
-  if (tab === "label") addHist(readForm(), readPaper().copies);
+  if (tab !== "shop") addHist(readForm(), readPaper().copies);
   let p;
   try { p = navigator.share({ files: [shareFile] }); } catch (e) { p = Promise.reject(e); }
   p.catch(e => {
@@ -876,9 +881,11 @@ function setMode(m) {
 }
 function setTab(t) {
   tab = t;
-  $("tabLabel").setAttribute("aria-pressed", String(t === "label"));
+  $("tabPrint").setAttribute("aria-pressed", String(t === "print"));
+  $("tabEdit").setAttribute("aria-pressed", String(t === "edit"));
   $("tabShop").setAttribute("aria-pressed", String(t === "shop"));
-  $("viewLabel").hidden = t !== "label";
+  $("viewPrint").hidden = t !== "print";
+  $("viewEdit").hidden = t !== "edit";
   $("viewShop").hidden = t !== "shop";
 }
 /* 一覧にない規格は「（自分で入れる…）」から足せる。足したものは覚えておいて、次に開いたときも選べる */
@@ -999,7 +1006,7 @@ function drawShop() {
   shop.forEach((it, i) => {
     const row = document.createElement("div"); row.className = "row";
     // 名前を押すと、ビス管理の画面でそのラベルを出す（昔の「自由に書いた品名」は押せない）
-    const b = mkBtn(it.name, "use", () => { if (it.d) { setTab("label"); applyScrew(it.d); } });
+    const b = mkBtn(it.name, "use", () => { if (it.d) { setTab("print"); applyScrew(it.d); } });
     if (!it.d) b.disabled = true;
     row.append(b, mkBtn("買った", "del", () => { shop.splice(i, 1); redrawLists(); update(); }, it.name + " を買った（リストから消す）"));
     box.append(row);
@@ -1060,7 +1067,8 @@ function autoBit() {
 $("dia").addEventListener("change", () => { autoBit(); update(); });
 $("modeCut").addEventListener("click", () => { setMode("cut"); update(); });
 $("modeRoll").addEventListener("click", () => { setMode("roll"); update(); });
-$("tabLabel").addEventListener("click", () => { setTab("label"); drawFavs(); update(); });
+$("tabPrint").addEventListener("click", () => { setTab("print"); redrawLists(); update(); });
+$("tabEdit").addEventListener("click", () => { setTab("edit"); update(); });
 $("tabShop").addEventListener("click", () => { setTab("shop"); update(); });
 $("saveFav").addEventListener("click", () => {
   const d = readForm();

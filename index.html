@@ -435,7 +435,7 @@ function sizeRun(ctx, d, x, yb, maxW, px) {
   const dia = d.dia ? String(d.dia) : "", len = String(d.len || ""), mmW = 30;
   let f = px, m;
   const meas = () => {
-    const fd = f, fx = Math.round(f * 0.45);   // 太さは長さと同じ大きさ（どちらも大事な数字）。「×」だけ小さく
+    const fd = Math.round(f * 0.7), fx = Math.round(f * 0.4);   // 太さは長さの 7 割の大きさ（輪郭だけ）。「×」はさらに小さく
     FAM = NUM; setFont(ctx, fd, true); const w1 = dia ? ctx.measureText(dia).width : 0;
     setFont(ctx, fx, true); const w2 = dia ? ctx.measureText("×").width + 8 : 0;
     setFont(ctx, f, true); const w3 = ctx.measureText(len).width;
@@ -636,7 +636,7 @@ function drawLabelTag(ctx, d, Wd) {
     const x0 = BW + 8, maxW = RX - BW - 10, dia = d.dia ? String(d.dia) : "", len = String(d.len);
     let f = 96, m;
     const meas = () => {
-      FAM = NUM; const fd = f, fx = Math.round(f * 0.42);
+      FAM = NUM; const fd = Math.round(f * 0.7), fx = Math.round(f * 0.4);
       setFont(ctx, fd, true); const w1 = dia ? ctx.measureText(dia).width + 5 : 0;
       setFont(ctx, fx, true); const w2 = dia ? ctx.measureText("×").width + 7 : 0;
       setFont(ctx, f, true); const w3 = ctx.measureText(len).width;
@@ -692,15 +692,16 @@ function drawLabelTall(ctx, d) {
   const yc = (YT + YB) / 2, lx = (X0 + CL) / 2;
   FAM = NUM;
   // 太さと長さは同じ大きさ（どちらも入る方の大きさにそろえる）。上から 太さ → 小さい「×」→ 長さ → mm
-  const wv = CL - X0 - 14, fl = fitText(ctx, String(d.len), 108, true, wv).f, fz = d.dia ? Math.min(fl, fitText(ctx, String(d.dia), 108, true, wv).f) : fl;
-  const base = yc + (d.dia ? 0.72 * fz + 20 : 46);
+  const wv = CL - X0 - 14, fl = fitText(ctx, String(d.len), 108, true, wv).f, fz = fl;
+  const base = yc + (d.dia ? 0.5 * fz + 20 : 46);
   ctx.fillStyle = K; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
   setFont(ctx, fz, true); ctx.fillText(String(d.len), lx + 1, base);
   setFont(ctx, 26, true); ctx.fillText("mm", lx, base + 34);
   if (d.dia) {
     const top = base - 0.74 * fz;   // 長さの数字のてっぺん
     setFont(ctx, 30, true); ctx.fillText("×", lx, top - 10);
-    setFont(ctx, fz, true); outlineText(ctx, String(d.dia), lx + 1, top - 40, fz);
+    const fdz = Math.round(fz * 0.7);   // 太さは長さの 7 割
+    setFont(ctx, fdz, true); outlineText(ctx, String(d.dia), lx + 1, top - 40, fdz);
   }
   FAM = null; ctx.textBaseline = "middle";
 
@@ -857,7 +858,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-04k";
+const VERSION = "2026-12-04l";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 

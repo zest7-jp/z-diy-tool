@@ -160,10 +160,10 @@ details[open] summary{margin-bottom:10px}
           <select id="shrink"><option value="1">100%（実寸）</option><option value="0.92">少し小さく（92%）</option></select>
         </label>
         <label class="full">ビスの種類
-          <select id="type"><option>コーススレッド</option><option>スリムビス</option><option>極細ビス</option><option>ミニビス</option><option>細ビス（全ネジ）</option><option>皿タッピング</option><option>トラスタッピング</option><option>なべタッピング</option><option>木ネジ</option><option>ドリルビス</option><option>小ネジ</option><option>ボルト</option><option>釘</option></select>
+          <select id="type"><option>コーススレッド</option><option>スリムビス</option><option>極細ビス</option><option>ミニビス</option><option>細ビス（全ネジ）</option><option>皿タッピング</option><option>トラスタッピング</option><option>なべタッピング</option><option>木ネジ</option><option>ドリルビス</option><option>小ネジ</option><option>ボルト</option><option>釘</option><option>小鋲</option></select>
         </label>
         <label>太さ (mm)
-          <select id="dia"><option>2.0</option><option>2.1</option><option>2.4</option><option>2.6</option><option>2.7</option><option>3</option><option>3.1</option><option>3.3</option><option>3.5</option><option>3.8</option><option>4</option><option>4.2</option><option>4.5</option><option>4.8</option><option>5</option><option>5.3</option><option>6</option></select>
+          <select id="dia"><option>1.0</option><option>1.2</option><option>1.5</option><option>1.8</option><option>2.0</option><option>2.1</option><option>2.4</option><option>2.6</option><option>2.7</option><option>3</option><option>3.1</option><option>3.3</option><option>3.5</option><option>3.8</option><option>4</option><option>4.2</option><option>4.5</option><option>4.8</option><option>5</option><option>5.3</option><option>6</option></select>
         </label>
         <label>長さ (mm)
           <select id="len"><option>6</option><option>8</option><option>10</option><option>12</option><option>13</option><option>15</option><option>16</option><option>18</option><option>20</option><option>22</option><option>25</option><option>28</option><option>30</option><option>32</option><option>35</option><option>38</option><option>40</option><option>41</option><option>45</option><option>50</option><option>51</option><option>55</option><option>57</option><option>60</option><option>65</option><option>70</option><option>75</option><option>80</option><option>90</option><option>100</option><option>120</option></select>
@@ -495,7 +495,7 @@ function shankMm(d) {
   if ((/コーススレッド/.test(d.type || "") && lv >= 38) || /半ネジ/.test(t)) return Math.max(Math.min(8, lv * 0.4), lv * 0.2);
   return 0;
 }
-function screwOpt(d) { return { blunt: /小ネジ|ボルト/.test(d.type || ""), nail: /釘/.test(d.type || ""),
+function screwOpt(d) { return { blunt: /小ネジ|ボルト/.test(d.type || ""), nail: /釘|鋲/.test(d.type || ""),
   coarse: /コーススレッド/.test(d.type || ""), slim: /スリム|極細|ミニ/.test(d.type || ""),
   knurl: /極細/.test(d.type || ""), shank: Math.round(shankMm(d) * MM) }; }
 
@@ -503,7 +503,7 @@ function screwOpt(d) { return { blunt: /小ネジ|ボルト/.test(d.type || ""),
 let COLOR = false, MINI_INK = true;
 // 名前の一部で決める（「コーススレッド（太軸）」「スリムネジ」「サッシ木ネジ」も同じ仲間の色になる）
 const TYPE_COLORS = [[/コーススレッド/, "#E8590C"], [/スリム/, "#1C6DD0"], [/極細/, "#2B9348"], [/ミニ/, "#D6336C"], [/皿タッピング/, "#D62839"], [/トラス/, "#7B2CBF"],
-  [/なべ|鍋/, "#5C940D"], [/木ネジ/, "#8D5524"], [/ドリル/, "#0B7285"], [/小ネジ/, "#495057"], [/ボルト/, "#1D3557"], [/釘/, "#6C584C"]];
+  [/なべ|鍋/, "#5C940D"], [/木ネジ/, "#8D5524"], [/ドリル/, "#0B7285"], [/小ネジ/, "#495057"], [/ボルト/, "#1D3557"], [/釘|鋲/, "#6C584C"]];
 function typeColor(d) { if (!COLOR) return null; const m = TYPE_COLORS.find(([re]) => re.test(d.type || "")); return m ? m[1] : null; }
 function metalColor(d) {
   // 白黒（サーマル）：ぬりつぶすのは黒のビスだけ。ほかは輪郭だけで、中は白
@@ -755,7 +755,7 @@ function drawHeadIcon(ctx, cx, cy, r, d, inv) {
   else { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); }
   ctx.strokeStyle = B; ctx.fillStyle = B;
   if (/トラス|なべ|鍋|丸/.test(hd)) { ctx.lineWidth = Math.max(2, r * 0.06); ctx.beginPath(); ctx.arc(cx, cy, r * 0.84, 0, Math.PI * 2); ctx.stroke(); }
-  if (!/釘/.test(ty) && d.bit) {
+  if (!/釘|鋲/.test(ty) && d.bit) {
     const k = /1/.test(d.bit) ? 0.8 : /3/.test(d.bit) ? 1.15 : 1, a = r * 0.56 * k, t = r * 0.2 * k;
     ctx.fillRect(cx - a, cy - t / 2, a * 2, t); ctx.fillRect(cx - t / 2, cy - a, t, a * 2);
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.PI / 4); ctx.fillRect(-t * 0.8, -t * 0.8, t * 1.6, t * 1.6); ctx.restore();
@@ -886,7 +886,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-05b";
+const VERSION = "2026-12-08a";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 
@@ -1149,7 +1149,7 @@ $("type").addEventListener("change", () => {
 /** ビットの番手の見当：太さ 3.1 以下と極細は 1 番、5.5 以上は 3 番、ほかは 2 番（袋の表示とちがえば手で直す） */
 function autoBit() {
   const t = $("type").value, v = parseFloat($("dia").value);
-  setSel("bit", /釘|ボルト/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番");
+  setSel("bit", /釘|鋲|ボルト/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番");
 }
 $("dia").addEventListener("change", () => { autoBit(); update(); });
 $("modeCut").addEventListener("click", () => { setMode("cut"); update(); });
@@ -1183,7 +1183,7 @@ const SIZE_SETS = {
   "皿タッピング": [["3", [8, 10, 12, 16, 20]], ["3.5", [12, 16, 20, 25]], ["4", [12, 16, 20, 25, 30]]],
   "トラスタッピング": [["3", [8, 10, 12, 16]], ["4", [8, 10, 12, 16, 20, 25]]]
 };
-function bitFor(t, dia) { const v = parseFloat(dia); return /釘|ボルト/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番"; }
+function bitFor(t, dia) { const v = parseFloat(dia); return /釘|鋲|ボルト/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番"; }
 function printSet() {
   const d = readForm(), set = SIZE_SETS[d.type];
   if (!set) { $("setNote").textContent = "全サイズの表があるのは、コーススレッド・スリムビス・極細ビス・皿タッピング・トラスタッピングです。"; return; }

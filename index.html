@@ -49,6 +49,17 @@ h2{font-size:14px;margin:0;color:var(--muted);font-weight:700;letter-spacing:.06
 section{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .full{grid-column:1 / -1}
+#formSec{gap:8px;padding-top:12px;padding-bottom:12px}
+#formSec .grid{grid-template-columns:repeat(6,1fr);gap:6px}
+#formSec .grid label{grid-column:span 2;font-size:11px;gap:2px}
+#formSec .grid .full{grid-column:1 / -1}
+#formSec select,#formSec input{padding:6px 6px;border-radius:7px}
+#formSec .saves{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#formSec .saves button{font-size:12px;padding:8px 6px;min-height:0;line-height:1.25}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chips button{border:1px solid var(--line);background:var(--bg);color:var(--muted);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700;min-height:0;width:auto}
+.chips button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chips i{width:1px;height:18px;background:var(--line);margin:0 3px}
 label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:600;min-width:0}
 input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;min-width:0}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -105,7 +116,7 @@ details[open] summary{margin-bottom:10px}
     <button type="button" id="installClose">この案内を閉じる</button>
   </section>
 
-  <div class="tabs" role="group" aria-label="画面の切り替え">
+  <div class="tabs" role="group" aria-label="画面の切り替え" style="display:none">
     <button type="button" id="tabEdit" aria-pressed="false">編集</button>
     <button type="button" id="tabPrint" aria-pressed="true">印刷</button>
   </div>
@@ -114,49 +125,18 @@ details[open] summary{margin-bottom:10px}
     <h2 id="h-out">いま印刷できる画像</h2>
     <img id="img" alt="印刷する画像">
     <button type="button" class="primary send" id="send" hidden>印刷へ送る</button>
-    <p class="how" id="how">①画像を長押しして写真に保存<br>②Luck Jingle の写真印刷から選択</p>
     <p class="note" id="sendNote" role="status"></p>
-    <p class="note" id="sizeNote"></p>
   </section>
 
-  <div class="view" id="viewPrint">
-    <section aria-labelledby="h-fav">
-      <h2 id="h-fav">よく使うビス（押すと上に画像が出ます・🛒＝買い出しに入れる）</h2>
-      <div class="rows" id="favs"></div>
-      <p class="empty" id="favEmpty" hidden>まだ保存がありません。「編集」で作って「★ よく使うビスに保存」を押してください。</p>
-    </section>
-
-    <section aria-labelledby="h-hist">
-      <details id="histBox">
-        <summary id="h-hist">印刷の履歴（<span id="histCount">0</span> 種類）</summary>
-        <p class="note">「印刷へ送る」を押したビスが、新しい順に入ります。名前を押すと、そのビスが上に出ます。★＝よく使うビスに入れる、🛒＝買い出しに入れる。</p>
-        <div class="rows" id="hist"></div>
-        <p class="empty" id="histEmpty" hidden>まだ履歴がありません。</p>
-        <button type="button" id="histClear">履歴を全部消す</button>
-      </details>
-    </section>
-
-    <section aria-labelledby="h-list">
-      <details id="shopBox">
-        <summary id="h-list">買い出し・あとで買う（<span id="shopCount">0</span> 種類）</summary>
-        <p class="note">🛒 をつけたビスの一覧です。買ったら「買った」を押すと、ここから消えます。名前を押すと、そのビスのラベルが上に出ます。</p>
-        <div class="rows" id="shopRows"></div>
-        <p class="empty" id="shopEmpty" hidden>まだ何もありません。ビスの行の 🛒 を押すと、ここに入ります。</p>
-        <button type="button" id="shopPrint">この一覧を紙に刷る（上に出す）</button>
-        <button type="button" id="shopClear">リストを空にする</button>
-      </details>
-    </section>
-  </div>
-
-  <div class="view" id="viewEdit" hidden>
-    <section aria-labelledby="h-form">
+    <section aria-labelledby="h-form" id="formSec">
       <h2 id="h-form">ラベルの中身</h2>
-      <p class="note">ビスの絵と目盛りは実寸です。45mm までは横のラベル、それより長いビスは縦長のラベルになります。</p>
+      <p class="note" style="display:none">ビスの絵と目盛りは実寸です。45mm までは横のラベル、それより長いビスは縦長のラベルになります。</p>
       <div class="grid">
-        <label class="full">ラベルの形
+        <div class="chips full" id="chips"></div>
+        <label class="full" style="display:none">ラベルの形
           <select id="style"><option value="">ふつう（ビスの絵は実寸・長いビスは縦長）</option><option value="wide">横長（長いビスも横向き・袋に横に入れる用）</option><option value="tag">タグ（ケース用・幅 48mm × 高さ 25mm）</option></select>
         </label>
-        <label class="full">刷る大きさ（袋に入りきらないとき）
+        <label class="full" style="display:none">刷る大きさ（袋に入りきらないとき）
           <select id="shrink"><option value="1">100%（実寸）</option><option value="0.92">少し小さく（92%）</option></select>
         </label>
         <label class="full">ビスの種類
@@ -185,9 +165,44 @@ details[open] summary{margin-bottom:10px}
         </label>
       </div>
       <input type="hidden" id="copies" value="1">
+      <div class="saves">
       <button type="button" id="saveFav">★ よく使うビスに保存</button>
       <button type="button" id="saveShop">🛒 買い出しに入れる（あとで買う）</button>
+      </div>
+    <p class="how" id="how" style="display:none">①画像を長押しして写真に保存<br>②Luck Jingle の写真印刷から選択</p>
+    <p class="note" id="sizeNote" style="display:none"></p>
     </section>
+
+  <div class="view" id="viewPrint">
+    <section aria-labelledby="h-fav">
+      <h2 id="h-fav">よく使うビス（押すと上に画像が出ます・🛒＝買い出しに入れる）</h2>
+      <div class="rows" id="favs"></div>
+      <p class="empty" id="favEmpty" hidden>まだ保存がありません。画像の下で作って「★ よく使うビスに保存」を押してください。</p>
+    </section>
+
+    <section aria-labelledby="h-hist">
+      <details id="histBox">
+        <summary id="h-hist">印刷の履歴（<span id="histCount">0</span> 種類）</summary>
+        <p class="note">「印刷へ送る」を押したビスが、新しい順に入ります。名前を押すと、そのビスが上に出ます。★＝よく使うビスに入れる、🛒＝買い出しに入れる。</p>
+        <div class="rows" id="hist"></div>
+        <p class="empty" id="histEmpty" hidden>まだ履歴がありません。</p>
+        <button type="button" id="histClear">履歴を全部消す</button>
+      </details>
+    </section>
+
+    <section aria-labelledby="h-list">
+      <details id="shopBox">
+        <summary id="h-list">買い出し・あとで買う（<span id="shopCount">0</span> 種類）</summary>
+        <p class="note">🛒 をつけたビスの一覧です。買ったら「買った」を押すと、ここから消えます。名前を押すと、そのビスのラベルが上に出ます。</p>
+        <div class="rows" id="shopRows"></div>
+        <p class="empty" id="shopEmpty" hidden>まだ何もありません。ビスの行の 🛒 を押すと、ここに入ります。</p>
+        <button type="button" id="shopPrint">この一覧を紙に刷る（上に出す）</button>
+        <button type="button" id="shopClear">リストを空にする</button>
+      </details>
+    </section>
+  </div>
+
+  <div class="view" id="viewEdit" hidden>
 
     <section aria-labelledby="h-a4">
       <details id="a4Box">
@@ -886,7 +901,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-08a";
+const VERSION = "2026-12-09a";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 
@@ -920,7 +935,20 @@ function readPaper() {
   return { mode, labelH: num($("labelH").value, 30, 15, 120), gap: num($("gap").value, 0, 0, 10),
            copies: Math.round(num($("copies").value, 1, 1, 20)), style: $("style").value };
 }
+/** 「ラベルの形」と「刷る大きさ」を、小さなボタンで選ぶ（中身は見えない select のまま） */
+const CHIPS = [["style", "", "ふつう"], ["style", "wide", "横長"], ["style", "tag", "タグ"], null, ["shrink", "1", "100%"], ["shrink", "0.92", "92%"]];
+function syncChips() {
+  const box = $("chips");
+  if (!box.childElementCount) CHIPS.forEach(c => {
+    if (!c) { box.appendChild(document.createElement("i")); return; }
+    const b = document.createElement("button"); b.type = "button"; b.textContent = c[2]; b.dataset.k = c[0]; b.dataset.v = c[1];
+    b.addEventListener("click", () => { $(c[0]).value = c[1]; $(c[0]).dispatchEvent(new Event("input", { bubbles: true })); });
+    box.appendChild(b);
+  });
+  box.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String($(b.dataset.k).value === b.dataset.v)));
+}
 function update() {
+  syncChips();
   try {
     const paper = readPaper();
     let c = previewShop ? renderShop(shop, paper) : renderLabel(readForm(), paper);
@@ -966,9 +994,9 @@ function setTab(t) {
   tab = t;
   $("tabPrint").setAttribute("aria-pressed", String(t === "print"));
   $("tabEdit").setAttribute("aria-pressed", String(t === "edit"));
-  $("viewPrint").hidden = t !== "print";
-  $("viewEdit").hidden = t !== "edit";
-  $("out").hidden = t === "edit";   // 編集の画面では、印刷の画像を出さない
+  $("viewPrint").hidden = false;
+  $("viewEdit").hidden = false;
+  $("out").hidden = false;   // 1 つの画面：画像のすぐ下に、中身を入れる所を出す
 }
 /* 一覧にない規格は「（自分で入れる…）」から足せる。足したものは覚えておいて、次に開いたときも選べる */
 const OTHER = "__other", CUSTOM_IDS = ["type", "dia", "len", "head", "material"];

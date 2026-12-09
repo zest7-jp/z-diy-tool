@@ -148,7 +148,7 @@ details[open] summary{margin-bottom:10px}
     <section aria-labelledby="h-form" id="formSec">
       <h2 id="h-form">ラベルの中身</h2>
       <p class="note" style="display:none">ビスの絵と目盛りは実寸です。45mm までは横のラベル、それより長いビスは縦長のラベルになります。</p>
-      <div id="bagChips"><div class="chips" id="bagSizes"></div><div class="chips" id="bagThicks"></div></div>
+      <div id="bagChips"><div class="chips" id="bagSizes"></div><div class="chips" id="bagThicks" hidden></div></div>
       <div class="grid">
         <div class="chips full" id="chips"></div>
         <label class="full" style="display:none">ラベルの形
@@ -922,7 +922,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-10c";
+const VERSION = "2026-12-10d";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 
@@ -964,49 +964,30 @@ const BAGS = [
 const BAG_THICKS = ["", "0.04", "0.08", "0.1"];
 const BAG_KEY = KEY + "-bag";
 let bagMode = false, bagSize = "A7", bagThick = "";
-try { const v = JSON.parse(localStorage.getItem(BAG_KEY) || "{}"); bagMode = !!v.on; if (BAGS.some(b => b.k === v.size)) bagSize = v.size; if (BAG_THICKS.includes(v.thick)) bagThick = v.thick; } catch (e) { /* 無ければ初めの値 */ }
+try { const v = JSON.parse(localStorage.getItem(BAG_KEY) || "{}"); bagMode = !!v.on; if (BAGS.some(b => b.k === v.size)) bagSize = v.size; } catch (e) { /* 無ければ初めの値 */ }
 function bagItem() { return { bag: bagSize, thick: bagThick }; }
 function bagName(d) { const b = BAGS.find(x => x.k === d.bag) || BAGS[0]; return "チャック袋 " + b.name + (b.sub ? " " + b.sub : "") + "（" + b.w + "×" + b.h + "）" + (d.thick ? " " + d.thick + "mm" : ""); }
 /* 太い斜めの字（工具メーカーのロゴのようなふんいき）。iPhone は Avenir Next、パソコンは Arial Black */
 const BAG_FONT = '"Avenir Next", "Arial Black", "Helvetica Neue", Arial, ' + FONT;
 function renderBag(d) {
+  // 寸法線だけのシンプルな形（俊介さん 2026-12-10・見本 2）：ラベル全体が袋。上の 2 本線がチャック。中に横・縦の寸法線と数字、右下に名前。黒い面は使わない。厚さは出さない
   const b = BAGS.find(x => x.k === d.bag) || BAGS[0];
   const { c, ctx } = newCanvas(BASE_H), W = THERMAL_WIDTH, H = BASE_H;
-  const f = (px) => { ctx.font = "italic 900 " + px + "px " + BAG_FONT; };
+  const f = (px, it) => { ctx.font = (it === false ? "" : "italic ") + "900 " + px + "px " + BAG_FONT; };
   const arrow = (x1, y1, x2, y2) => { // 両はしに矢じりのある寸法線
-    const t = Math.atan2(y2 - y1, x2 - x1), s = 7; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(x1 + s * 0.8 * Math.cos(t), y1 + s * 0.8 * Math.sin(t)); ctx.lineTo(x2 - s * 0.8 * Math.cos(t), y2 - s * 0.8 * Math.sin(t)); ctx.stroke();
-    [[x1, y1, t], [x2, y2, t + Math.PI]].forEach(([px, py, r]) => { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + s * 1.3 * Math.cos(r + 0.38), py + s * 1.3 * Math.sin(r + 0.38)); ctx.lineTo(px + s * 1.3 * Math.cos(r - 0.38), py + s * 1.3 * Math.sin(r - 0.38)); ctx.closePath(); ctx.fill(); });
+    const t = Math.atan2(y2 - y1, x2 - x1), s = 11; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(x1 + 6 * Math.cos(t), y1 + 6 * Math.sin(t)); ctx.lineTo(x2 - 6 * Math.cos(t), y2 - 6 * Math.sin(t)); ctx.stroke();
+    [[x1, y1, t], [x2, y2, t + Math.PI]].forEach(([px, py, r]) => { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + s * Math.cos(r + 0.4), py + s * Math.sin(r + 0.4)); ctx.lineTo(px + s * Math.cos(r - 0.4), py + s * Math.sin(r - 0.4)); ctx.fill(); });
   };
   ctx.fillStyle = "#000"; ctx.strokeStyle = "#000"; ctx.textBaseline = "alphabetic";
-  ctx.lineWidth = 5; ctx.strokeRect(6.5, 6.5, W - 13, H - 13);
-  // 題の黒い帯（白ぬき）
-  ctx.fillRect(6, 6, W - 12, 46); ctx.fillStyle = "#fff";
-  f(25); ctx.textAlign = "left"; ctx.fillText("チャック袋", 18, 39);
-  f(15); ctx.textAlign = "right"; ctx.fillText(d.thick ? "厚さ " + d.thick + "mm" : "内寸  mm", W - 18, 36);
-  ctx.fillStyle = "#000";
-  { // 袋の絵（たて・よこの比は本物と同じ）。中に、横と縦の寸法線と数字
-    const sc = Math.min(142 / b.w, 158 / b.h), bw = b.w * sc, bh = b.h * sc, bx = 102 - bw / 2, by = 144 - bh / 2, zy = by + Math.max(9, bh * 0.09);
-    ctx.lineWidth = 5; ctx.strokeRect(bx, by, bw, bh);
-    ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(bx, zy); ctx.lineTo(bx + bw, zy); ctx.moveTo(bx, zy + 6); ctx.lineTo(bx + bw, zy + 6); ctx.stroke();
-    const hy = zy + 40, vx = bx + 20, vTop = hy + 12, vBot = by + bh - 7;
-    f(21); ctx.textAlign = "center"; ctx.fillText(String(b.w), bx + bw / 2, hy - 7); arrow(bx + 7, hy, bx + bw - 7, hy);
-    arrow(vx, vTop, vx, vBot);
-    ctx.save(); ctx.translate(vx + 28, (vTop + vBot) / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(String(b.h), 0, 0); ctx.restore();
-    f(12); ctx.textAlign = "right"; ctx.fillText("mm", bx + bw - 8, by + bh - 9);
-  }
-  { // 右の黒い面（白ぬき）：上に袋の名前、下に横・縦
-    const px = 196, pw = W - 14 - px, cx = px + pw / 2;
-    ctx.fillRect(px, 60, pw, H - 74); ctx.fillStyle = "#fff"; ctx.textAlign = "center";
-    if (b.sub) { f(50); ctx.fillText(b.name, cx, 104); f(16); ctx.fillText(b.sub, cx, 124); } else { f(58); ctx.fillText(b.name, cx, 118); }
-    ctx.fillRect(px + 12, 132, pw - 24, 2);
-    const row = (label, value, y) => {
-      ctx.fillStyle = "#fff"; ctx.fillRect(px + 12, y - 22, 24, 24); ctx.fillStyle = "#000"; f(16); ctx.textAlign = "center"; ctx.fillText(label, px + 24, y - 4);
-      ctx.fillStyle = "#fff"; ctx.textAlign = "left"; f(30); ctx.fillText(String(value), px + 44, y); const w = ctx.measureText(String(value)).width; f(14); ctx.fillText("mm", px + 44 + w + 5, y);
-    };
-    row("横", b.w, 172); row("縦", b.h, 212);
-    ctx.fillStyle = "#000"; ctx.textAlign = "left";
-  }
+  ctx.lineWidth = 6; ctx.strokeRect(6, 6, W - 12, H - 12);
+  ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(6, 40); ctx.lineTo(W - 6, 40); ctx.moveTo(6, 48); ctx.lineTo(W - 6, 48); ctx.stroke();
+  f(15, false); ctx.textAlign = "left"; ctx.fillText("チャック袋", 18, 30); ctx.textAlign = "right"; ctx.fillText("内寸 mm", W - 18, 30);
+  arrow(60, 84, W - 18, 84); f(40); ctx.textAlign = "center"; ctx.fillText(String(b.w), 213, 128);
+  arrow(34, 62, 34, H - 18); ctx.textAlign = "left"; ctx.fillText(String(b.h), 54, 184);
+  ctx.textAlign = "right"; f(70); ctx.fillText(b.name, W - 22, 214);
+  if (b.sub) { const w = ctx.measureText(b.name).width; f(18, false); ctx.fillText(b.sub, W - 30 - w, 212); }
+  ctx.textAlign = "left";
   return c;
 }
 function bagDraw() {

@@ -45,6 +45,12 @@ main{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:16px;
   padding:calc(20px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
 .view{display:flex;flex-direction:column;gap:16px}
 h1{font-size:22px;margin:0;font-weight:800;letter-spacing:.02em}
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#bagBtn{width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:10px;color:var(--muted)}
+#bagBtn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#bagChips{display:none;flex-direction:column;gap:8px}
+body.bag #bagChips{display:flex}
+body.bag #formSec .grid,body.bag #formSec .saves{display:none}
 h2{font-size:14px;margin:0;color:var(--muted);font-weight:700;letter-spacing:.06em}
 section{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -54,8 +60,16 @@ section{background:var(--surface);border:1px solid var(--line);border-radius:10p
 #formSec .grid label{grid-column:span 2;font-size:11px;gap:2px}
 #formSec .grid .full{grid-column:1 / -1}
 #formSec select,#formSec input{padding:6px 6px;border-radius:7px}
-#formSec .saves{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#formSec .saves{display:grid;grid-template-columns:1fr;gap:6px}
 #formSec .saves button{font-size:12px;padding:8px 6px;min-height:0;line-height:1.25}
+#a4Prev{display:flex;flex-direction:column;gap:8px}
+#a4Prev canvas{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--line);border-radius:4px}
+#a4List{display:flex;flex-direction:column;gap:4px}
+#a4List .r{display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;font-size:13px;font-weight:700}
+#a4List .r button{padding:4px 0;width:34px;min-height:0;font-size:15px;line-height:1.2}
+#a4List .r b{min-width:26px;text-align:center}
+#a4Sec .saves{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#out .send + .send{margin-top:-4px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .chips button{border:1px solid var(--line);background:var(--bg);color:var(--muted);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700;min-height:0;width:auto}
 .chips button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
@@ -108,7 +122,7 @@ details[open] summary{margin-bottom:10px}
 </head>
 <body>
 <main>
-  <h1>Z DIY TOOL</h1>
+  <div class="head"><h1>Z DIY TOOL</h1><button type="button" id="bagBtn" aria-pressed="false" aria-label="小袋ラベル"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M5 7.5h14M5 10h14"/></svg></button></div>
 
   <section class="hint" id="install" aria-labelledby="h-install" hidden>
     <h2 id="h-install">ホーム画面に追加すると、アプリのように開けます</h2>
@@ -125,12 +139,14 @@ details[open] summary{margin-bottom:10px}
     <h2 id="h-out">いま印刷できる画像</h2>
     <img id="img" alt="印刷する画像">
     <button type="button" class="primary send" id="send" hidden>印刷へ送る</button>
+    <button type="button" class="send" id="a4Add">＋ A4 シートに足す</button>
     <p class="note" id="sendNote" role="status"></p>
   </section>
 
     <section aria-labelledby="h-form" id="formSec">
       <h2 id="h-form">ラベルの中身</h2>
       <p class="note" style="display:none">ビスの絵と目盛りは実寸です。45mm までは横のラベル、それより長いビスは縦長のラベルになります。</p>
+      <div id="bagChips"><div class="chips" id="bagSizes"></div><div class="chips" id="bagThicks"></div></div>
       <div class="grid">
         <div class="chips full" id="chips"></div>
         <label class="full" style="display:none">ラベルの形
@@ -167,7 +183,7 @@ details[open] summary{margin-bottom:10px}
       <input type="hidden" id="copies" value="1">
       <div class="saves">
       <button type="button" id="saveFav">★ よく使うビスに保存</button>
-      <button type="button" id="saveShop">🛒 買い出しに入れる（あとで買う）</button>
+      <button type="button" id="saveShop" style="display:none">🛒 買い出しに入れる（あとで買う）</button>
       </div>
     <p class="how" id="how" style="display:none">①画像を長押しして写真に保存<br>②Luck Jingle の写真印刷から選択</p>
     <p class="note" id="sizeNote" style="display:none"></p>
@@ -175,7 +191,7 @@ details[open] summary{margin-bottom:10px}
 
   <div class="view" id="viewPrint">
     <section aria-labelledby="h-fav">
-      <h2 id="h-fav">よく使うビス（押すと上に画像が出ます・🛒＝買い出しに入れる）</h2>
+      <h2 id="h-fav">よく使うビス</h2>
       <div class="rows" id="favs"></div>
       <p class="empty" id="favEmpty" hidden>まだ保存がありません。画像の下で作って「★ よく使うビスに保存」を押してください。</p>
     </section>
@@ -183,14 +199,14 @@ details[open] summary{margin-bottom:10px}
     <section aria-labelledby="h-hist">
       <details id="histBox">
         <summary id="h-hist">印刷の履歴（<span id="histCount">0</span> 種類）</summary>
-        <p class="note">「印刷へ送る」を押したビスが、新しい順に入ります。名前を押すと、そのビスが上に出ます。★＝よく使うビスに入れる、🛒＝買い出しに入れる。</p>
+        <p class="note">「印刷へ送る」を押したビスが、新しい順に入ります。名前を押すと、そのビスが上に出ます。★＝よく使うビスに入れる。</p>
         <div class="rows" id="hist"></div>
         <p class="empty" id="histEmpty" hidden>まだ履歴がありません。</p>
         <button type="button" id="histClear">履歴を全部消す</button>
       </details>
     </section>
 
-    <section aria-labelledby="h-list">
+    <section aria-labelledby="h-list" style="display:none">
       <details id="shopBox">
         <summary id="h-list">買い出し・あとで買う（<span id="shopCount">0</span> 種類）</summary>
         <p class="note">🛒 をつけたビスの一覧です。買ったら「買った」を押すと、ここから消えます。名前を押すと、そのビスのラベルが上に出ます。</p>
@@ -204,21 +220,24 @@ details[open] summary{margin-bottom:10px}
 
   <div class="view" id="viewEdit" hidden>
 
-    <section aria-labelledby="h-a4">
-      <details id="a4Box">
-        <summary id="h-a4">設定：A4 の紙にまとめて印刷</summary>
-        <label class="full">A4 に刷るラベルの大きさ
-          <select id="a4Size"><option value="">ビスの長さに合わせる（幅 48mm・長いビスは縦長）</option><option value="40">そろえる：幅 40mm × 高さ 30mm（ケース用・A4 に 45 枚）</option><option value="45x15">小さいラベル：幅 45mm × 高さ 15mm（ケース用・絵なし・A4 に 76 枚）</option><option value="40x28.5">そろえる：幅 40mm × 高さ 28.5mm（A4 に 50 枚）</option><option value="48">そろえる：幅 48mm × 高さ 30mm</option></select>
-        </label>
-        <label class="full">色
-          <select id="a4Color"><option value="1">カラー（題は種類の色・ビスの絵は材質の色）</option><option value="">白黒</option></select>
-        </label>
-        <button type="button" id="printOwned">手持ちのビス（これから買う 8 つも）を A4 の紙にまとめて印刷</button>
-        <button type="button" id="printA4">よく使うビスを A4 の紙にまとめて印刷</button>
-        <button type="button" id="printSet">この種類の全サイズを A4 の紙にまとめて印刷</button>
-        <p class="note" id="a4Note">ふつうのプリンター用です。倍率 100%（実際のサイズ）で刷ると、ビスの絵と目盛りが実寸になります。短いビスから順に並びます。「そろえる」を選ぶと、どのビスも同じ大きさのラベルになります（入りきらない長いビスは絵を 1/2 などの尺度に縮めて、尺度を右上に出します）。</p>
-        <p class="note" id="setNote" role="status"></p>
-      </details>
+    <section aria-labelledby="h-a4" id="a4Sec">
+      <h2 id="h-a4">A4 シート（白黒・幅 50mm）</h2>
+      <p class="note" id="a4Count" role="status"></p>
+      <div id="a4Prev"></div>
+      <div id="a4List"></div>
+      <div class="saves">
+        <button type="button" class="primary" id="a4Print">印刷</button>
+        <button type="button" id="a4Pdf">PDF で保存</button>
+      </div>
+      <div class="chips">
+        <button type="button" id="printA4">＋ よく使うビス</button>
+        <button type="button" id="printSet">＋ この種類の全サイズ</button>
+        <button type="button" id="printOwned">＋ 手持ちのビス</button>
+        <button type="button" id="a4Clear">全部消す</button>
+      </div>
+      <p class="note" id="setNote" role="status"></p>
+      <p class="note" id="a4Note" role="status"></p>
+      <select id="a4Size" hidden><option value=""></option></select><select id="a4Color" hidden><option value=""></option></select>
     </section>
   </div>
 
@@ -901,7 +920,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-09a";
+const VERSION = "2026-12-09c";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 
@@ -935,6 +954,50 @@ function readPaper() {
   return { mode, labelH: num($("labelH").value, 30, 15, 120), gap: num($("gap").value, 0, 0, 10),
            copies: Math.round(num($("copies").value, 1, 1, 20)), style: $("style").value };
 }
+/* ---- 小袋ラベル：チャック袋のサイズ（内寸）が分かるラベル。袋の見分け用 ---- */
+const BAGS = [
+  { k: "A8", name: "A8", sub: "", w: 57, h: 83 }, { k: "A8Y", name: "A8", sub: "横型", w: 85, h: 64 },
+  { k: "B8", name: "B8", sub: "", w: 64, h: 98 }, { k: "A7", name: "A7", sub: "", w: 83, h: 118 }, { k: "B7", name: "B7", sub: "", w: 100, h: 140 }
+];
+const BAG_THICKS = ["", "0.04", "0.08", "0.1"];
+const BAG_KEY = KEY + "-bag";
+let bagMode = false, bagSize = "A7", bagThick = "";
+try { const v = JSON.parse(localStorage.getItem(BAG_KEY) || "{}"); bagMode = !!v.on; if (BAGS.some(b => b.k === v.size)) bagSize = v.size; if (BAG_THICKS.includes(v.thick)) bagThick = v.thick; } catch (e) { /* 無ければ初めの値 */ }
+function bagItem() { return { bag: bagSize, thick: bagThick }; }
+function bagName(d) { const b = BAGS.find(x => x.k === d.bag) || BAGS[0]; return "チャック袋 " + b.name + (b.sub ? " " + b.sub : "") + "（" + b.w + "×" + b.h + "）" + (d.thick ? " " + d.thick + "mm" : ""); }
+function renderBag(d) {
+  const b = BAGS.find(x => x.k === d.bag) || BAGS[0];
+  const { c, ctx } = newCanvas(BASE_H), W = THERMAL_WIDTH;
+  ctx.fillStyle = "#000"; ctx.strokeStyle = "#000"; ctx.textBaseline = "alphabetic";
+  ctx.lineWidth = 4; ctx.strokeRect(8, 8, W - 16, BASE_H - 16);
+  ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(8, 54); ctx.lineTo(W - 8, 54); ctx.moveTo(8, 192); ctx.lineTo(W - 8, 192); ctx.moveTo(190, 64); ctx.lineTo(190, 182); ctx.stroke();
+  setFont(ctx, 26, true); ctx.textAlign = "left"; ctx.fillText("チャック袋" + (b.sub ? "（" + b.sub + "）" : ""), 20, 41);
+  if (d.thick) { setFont(ctx, 19, true); ctx.textAlign = "right"; ctx.fillText("厚さ " + d.thick + "mm", W - 20, 40); }
+  { // 袋の絵（たて・よこの比は本物と同じ）。中にサイズの名前
+    const sc = Math.min(156 / b.w, 120 / b.h), bw = b.w * sc, bh = b.h * sc, bx = 100 - bw / 2, by = 123 - bh / 2, zy = by + Math.max(9, bh * 0.1);
+    ctx.lineWidth = 4; ctx.strokeRect(bx, by, bw, bh);
+    ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx, zy); ctx.lineTo(bx + bw, zy); ctx.moveTo(bx, zy + 6); ctx.lineTo(bx + bw, zy + 6); ctx.stroke();
+    const px = Math.round(Math.min((by + bh - zy - 6) * 0.72, bw * 0.6));
+    ctx.textAlign = "center"; ctx.font = "700 " + px + "px " + NUM; ctx.fillText(b.name, 100, (zy + 6 + by + bh) / 2 + px * 0.37);
+  }
+  ctx.textAlign = "left"; setFont(ctx, 19, true); ctx.fillText("内寸", 204, 86);
+  ctx.font = "700 60px " + NUM; ctx.fillText(String(b.w), 256, 118); const ww = ctx.measureText(String(b.w)).width;
+  const hw = ctx.measureText(String(b.h)).width; ctx.fillText(String(b.h), 204, 180);
+  ctx.font = "700 30px " + NUM; ctx.fillText("×", 256 + ww + 8, 114); ctx.font = "700 20px " + NUM; ctx.fillText("mm", 204 + hw + 8, 180);
+  setFont(ctx, 19, true); ctx.fillText("横 " + b.w + "mm ／ 縦 " + b.h + "mm", 20, 219);
+  return c;
+}
+function bagDraw() {
+  document.body.classList.toggle("bag", bagMode);
+  $("bagBtn").setAttribute("aria-pressed", String(bagMode));
+  const mk = (box, list, cur, label, set) => {
+    box.textContent = "";
+    list.forEach(v => { const k = typeof v === "string" ? v : v.k, bt = document.createElement("button"); bt.type = "button"; bt.textContent = label(v); bt.setAttribute("aria-pressed", String(k === cur)); bt.addEventListener("click", () => { set(k); bagDraw(); update(); }); box.append(bt); });
+  };
+  mk($("bagSizes"), BAGS, bagSize, b => b.name + (b.sub ? " " + b.sub : ""), k => { bagSize = k; });
+  mk($("bagThicks"), BAG_THICKS, bagThick, t => t ? t + "mm" : "厚さなし", k => { bagThick = k; });
+  try { localStorage.setItem(BAG_KEY, JSON.stringify({ on: bagMode, size: bagSize, thick: bagThick })); } catch (e) { /* 保存できなくても動く */ }
+}
 /** 「ラベルの形」と「刷る大きさ」を、小さなボタンで選ぶ（中身は見えない select のまま） */
 const CHIPS = [["style", "", "ふつう"], ["style", "wide", "横長"], ["style", "tag", "タグ"], null, ["shrink", "1", "100%"], ["shrink", "0.92", "92%"]];
 function syncChips() {
@@ -951,9 +1014,9 @@ function update() {
   syncChips();
   try {
     const paper = readPaper();
-    let c = previewShop ? renderShop(shop, paper) : renderLabel(readForm(), paper);
+    let c = bagMode ? renderBag(bagItem()) : previewShop ? renderShop(shop, paper) : renderLabel(readForm(), paper);
     // 刷る大きさ：ラベル全体を少し縮める（サーマルは余白が出るので、袋に入りきらないとき用）。紙の幅はそのままで、まん中に小さく置く
-    const f = previewShop ? 1 : num($("shrink").value, 1, 0.5, 1);
+    const f = previewShop || bagMode ? 1 : num($("shrink").value, 1, 0.5, 1);
     if (f < 1) {
       const s2 = document.createElement("canvas"); s2.width = c.width; s2.height = Math.max(1, Math.round(c.height * f));
       const x2 = s2.getContext("2d"); x2.fillStyle = "#fff"; x2.fillRect(0, 0, s2.width, s2.height);
@@ -964,7 +1027,7 @@ function update() {
     const url = toMonochromePng(c);
     $("img").src = url;
     // 押したその場で共有を呼べるように、画像のファイルを先に作っておく
-    shareFile = CAN_SHARE ? pngFile(url, previewShop ? "diy-kaidashi.png" : "diy-label.png") : null;
+    shareFile = CAN_SHARE ? pngFile(url, bagMode ? "diy-fukuro.png" : previewShop ? "diy-kaidashi.png" : "diy-label.png") : null;
     $("sizeNote").textContent = "画像の大きさ：" + w + " × " + h + " ドット（縦 約 " + Math.round(h / DOTS_PER_MM) + "mm）" + (f < 1 ? "・" + Math.round(f * 100) + "% に縮小（目盛りは実寸ではありません）" : "");
   } catch (e) {
     shareFile = null;
@@ -976,7 +1039,7 @@ function send() {
   const note = $("sendNote");
   note.textContent = "";
   if (!shareFile) { note.textContent = "画像がまだありません。"; return; }
-  if (!previewShop) addHist(readForm(), readPaper().copies);
+  if (!previewShop && !bagMode) addHist(readForm(), readPaper().copies);
   let p;
   try { p = navigator.share({ files: [shareFile] }); } catch (e) { p = Promise.reject(e); }
   p.catch(e => {
@@ -1090,7 +1153,7 @@ function drawHist() {
     const inFav = favs.some(f => favName(f) === name);
     row.append(b,
       icoBtn("★", inFav, () => toggleFav(d), name + (inFav ? " をよく使うビスから外す" : " をよく使うビスに入れる")),
-      cartBtn(d, name),
+      /* 買い出しのボタンは出さない（2026-12-09） */
       mkBtn("削除", "del", () => { hist.splice(i, 1); drawHist(); save(); }, name + " を履歴から削除"));
     box.append(row);
   });
@@ -1105,7 +1168,7 @@ function drawFavs() {
     const row = document.createElement("div"); row.className = "row";
     row.append(
       mkBtn(name, "use primary", () => applyScrew(d)),
-      cartBtn(d, name),
+      /* 買い出しのボタンは出さない（2026-12-09） */
       mkBtn("削除", "del", () => { favs.splice(i, 1); redrawLists(); save(); }, name + " を削除")
     );
     box.append(row);
@@ -1218,7 +1281,7 @@ function printSet() {
   $("setNote").textContent = "";
   const list = [];
   set.forEach(([dia, lens]) => lens.forEach(len => list.push(Object.assign({}, d, { dia, len: String(len), bit: bitFor(d.type, dia), memo: "" }))));
-  printA4(list);
+  sheetAdd(list);
 }
 /** 手持ちのビス（七塚さんの表・2026-12-04）。種類, 太さ, 長さ, 色・材質, ビット, 頭の形, メモ, これから買う印（1） */
 const OWNED = [
@@ -1239,40 +1302,142 @@ const OWNED = [
   ...[25, 28, 32, 38, 45, 57, 65].map(l => ["コーススレッド（太軸）", "4.2", l, "鉄・ユニクロ", 2, "ラッパ", ""]),
   ["コーススレッド（太軸）", "4.2", 75, "鉄・ユニクロ", 2, "ラッパ", ""],
   ["コーススレッド（太軸）", "4.8", 90, "ユニクロ", 2, "ラッパ", ""], ["コーススレッド（太軸）", "4.8", 120, "ユニクロ", 2, "ラッパ", ""]
-].map(r => ({ type: r[0], dia: r[1], len: String(r[2]), material: r[3], bit: r[4] + "番", head: r[5], memo: r[6], use: "", buy: !!r[7] }));   // buy：これから買うビス（ラベルだけ先に貼っておく）
-function printA4(list, keep) {   // keep：並べかえず、表の順のまま（手持ちのビスは種類ごと）
-  const box = $("sheet"); box.textContent = "";
-  if (!Array.isArray(list)) list = favs;
-  if (!list.length) { $("a4Note").textContent = "よく使うビスがまだありません。先に保存してください。"; return; }
-  const n = Math.round(num($("copies").value, 1, 1, 20));
-  const sz = $("a4Size").value.split("x"), uniW = num(sz[0], 0, 0, 48), uniH = num(sz[1], 30, 15, 30), gap = uniH < 30 ? 0 : 1;
-  const imgs = []; let tall = false;
-  // 短いビスから順に（同じ長さなら細い順）。45mm までの横のラベルが先、長いビスの縦長のラベルがあとに並ぶ
-  const v = x => { const n = parseFloat(x); return isFinite(n) ? n : 9999; };
-  // そろえるモードは A4 にできるだけ多く入れる：紙の余白を小さくして、横のすき間をなくす（40mm は横 5 枚 × 9 段 = 45 枚）
-  let ps = $("pageStyle"); if (!ps) { ps = document.createElement("style"); ps.id = "pageStyle"; document.head.append(ps); }
-  // 行を確実に 9 段入れるため、格子（grid）で並べる（ふつうの並べ方だと 8 段で改ページされた）
-  ps.textContent = uniW ? "@page{size:A4;margin:5mm 4.5mm}@media print{#sheet{display:grid!important;grid-template-columns:repeat(" + Math.floor(201 / uniW) + "," + uniW + "mm);row-gap:" + gap + "mm}#sheet img{width:" + uniW + "mm!important;height:" + uniH + "mm!important;display:block!important;margin:0!important}}"
-    // 長さに合わせるとき：高さがばらばらなので、縦 4 列に上からつめて並べる（段で並べるより紙のむだが少ない）
-    : "@media print{#sheet{columns:4;column-gap:1mm;column-fill:auto}#sheet img{display:block!important;margin:0 0 1.5mm 0!important;break-inside:avoid}#sheet br{display:none}}";
-  COLOR = !!$("a4Color").value; SCALE = 3;
-  (keep ? list : list.slice().sort((a, b) => v(a.len) - v(b.len) || v(a.dia) - v(b.dia))).forEach(d => {
-    const url = renderLabel(Object.assign({ bit: "2番" }, d), { mode: "roll", copies: 1, uniW, uniH }).toDataURL("image/png");
-    // 縦長のラベルは新しい段から始める（横のラベルの段にすき間を作らない）
-    if (!uniW && isLong(d) && !tall && imgs.length) box.append(document.createElement("br"));
-    tall = isLong(d);
-    for (let i = 0; i < n; i++) { const im = new Image(); im.alt = ""; im.src = url; if (uniW) { im.style.width = uniW + "mm"; im.style.margin = "0 0 1mm 0"; } box.append(im); imgs.push(im); }
+].map(r => ({ type: r[0], dia: r[1], len: String(r[2]), material: r[3], bit: r[4] + "番", head: r[5], memo: r[6], use: "", buy: !!r[7] }));   // buy：これから買うビス（ラベルだけ先に貼っておく）/* ---- A4 シート：選んだビスを追加リストに入れ、幅 50mm のますに詰めて、A4 いっぱいに並べる（白黒だけ） ---- */
+const A4 = { W: 200, H: 286, CAP: 280, CELL: 50, COLS: 4, MARGIN: 5, PX: 12, PREV: 4, MAXP: 8 };   // mm。紙のふち 5mm はあける。下の 6mm は「50mm の線」用
+const SHEET_KEY = KEY + "-sheet";
+let sheet = [];
+try { const v = JSON.parse(localStorage.getItem(SHEET_KEY) || "[]"); if (Array.isArray(v)) sheet = v.filter(x => x && x.d && x.n > 0); } catch (e) { /* 無ければ空 */ }
+function sheetSave() { try { localStorage.setItem(SHEET_KEY, JSON.stringify(sheet)); } catch (e) { /* 保存できなくても動く */ } }
+const sheetArt = new Map();
+function sheetKey(d) { return d.bag ? "bag|" + d.bag + "|" + (d.thick || "") : histKey(d); }
+function sheetName(d) { return d.bag ? bagName(d) : favName(d); }
+/** サーマルと同じ絵（幅 48mm）。長いビスは縦長。ますは幅 50mm（左右 1mm ずつ、切りしろ） */
+function sheetCanvas(d) {
+  const k = sheetKey(d);
+  if (!sheetArt.has(k)) {
+    const c0 = COLOR, s0 = SCALE; COLOR = false; SCALE = A4.PX / MM;
+    try { sheetArt.set(k, d.bag ? renderBag(d) : renderLabel(Object.assign({ bit: "2番" }, d), { mode: "roll", copies: 1, style: "" })); } finally { COLOR = c0; SCALE = s0; }
+    if (sheetArt.size > 400) sheetArt.delete(sheetArt.keys().next().value);
+  }
+  return sheetArt.get(k);
+}
+function sheetCellH(d) { return (isLong(d) ? tallHeight(d) : BASE_H) / MM + 2; }
+/** 背の高いラベルから順に、入る列へ上から詰める（入らなければ次の紙へ） */
+function sheetLayout() {
+  const cells = [];
+  sheet.forEach(it => { const h = sheetCellH(it.d); for (let i = 0; i < it.n; i++) cells.push({ d: it.d, h }); });
+  cells.sort((x, y) => y.h - x.h);
+  const cols = [], pages = [];
+  cells.forEach(c => {
+    if (c.h > A4.CAP) return;
+    let col = cols.find(k => k.used + c.h <= A4.CAP + 0.01);
+    if (!col) { const p = pages.length; pages.push([]); for (let i = 0; i < A4.COLS; i++) cols.push({ p, x: i * A4.CELL, used: 0 }); col = cols[cols.length - A4.COLS]; }
+    pages[col.p].push({ d: c.d, x: col.x, y: col.used, h: c.h });
+    col.used += c.h;
   });
-  COLOR = false; SCALE = 1;
-  // 画像の読み込みを待ってから印刷画面を開く（待ちすぎないよう 1.5 秒で打ち切る）
+  const free = cols.reduce((n, k) => n + Math.floor((A4.CAP - k.used + 0.01) / 32), 0);
+  return { pages, count: cells.length, free: pages.length ? free : A4.COLS * Math.floor(A4.CAP / 32) };
+}
+function sheetPage(cells, px, ruler) {
+  const c = document.createElement("canvas"); c.width = A4.W * px; c.height = A4.H * px;
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+  cells.forEach(k => {
+    const art = sheetCanvas(k.d);
+    g.drawImage(art, (k.x + 1) * px, (k.y + 1) * px, 48 * px, (k.h - 2) * px);
+    g.strokeStyle = "#999"; g.lineWidth = Math.max(1, px / 6); g.strokeRect(k.x * px, k.y * px, A4.CELL * px, k.h * px);   // 切る線
+  });
+  if (ruler) {   // 実寸で刷れたかを、じょうぎで確かめる線
+    const y = (A4.H - 2.5) * px; g.strokeStyle = "#000"; g.fillStyle = "#000"; g.lineWidth = Math.max(1, px / 5);
+    g.beginPath(); g.moveTo(0, y); g.lineTo(50 * px, y); g.moveTo(g.lineWidth / 2, y - px); g.lineTo(g.lineWidth / 2, y + px); g.moveTo(50 * px, y - px); g.lineTo(50 * px, y + px); g.stroke();
+    g.font = "700 " + Math.round(2.6 * px) + "px " + FONT; g.textBaseline = "middle"; g.fillText("50mm", 52 * px, y);
+  }
+  return c;
+}
+function sheetDraw() {
+  const L = sheetLayout(), prev = $("a4Prev"), box = $("a4List");
+  $("a4Count").textContent = L.count ? "ラベル " + L.count + " 枚 ／ A4 " + L.pages.length + " 枚（あと " + L.free + " 枚くらい入る）" : "まだ空です。画像の下の「＋ A4 シートに足す」で入ります。";
+  prev.textContent = ""; box.textContent = "";
+  L.pages.slice(0, A4.MAXP).forEach(p => prev.append(sheetPage(p, A4.PREV, false)));
+  sheet.forEach(it => {
+    const r = document.createElement("div"); r.className = "r";
+    const nm = document.createElement("span"); nm.textContent = sheetName(it.d);
+    const cnt = document.createElement("b"); cnt.textContent = "×" + it.n;
+    r.append(nm, mkBtn("−", "", () => sheetStep(it, -1), sheetName(it.d) + " を 1 枚へらす"), cnt, mkBtn("＋", "", () => sheetStep(it, 1), sheetName(it.d) + " を 1 枚ふやす"));
+    box.append(r);
+  });
+  ["a4Print", "a4Pdf", "a4Clear"].forEach(id => { $(id).disabled = !L.count; });
+}
+function sheetStep(it, n) { it.n += n; if (it.n <= 0) sheet = sheet.filter(x => x !== it); sheetSave(); sheetDraw(); }
+function sheetAdd(list) {
+  let added = 0;
+  list.forEach(d0 => {
+    const d = d0.bag ? { bag: d0.bag, thick: d0.thick || "" } : screwOf(d0); if (!d.bag && !d.type && !d.len) return;
+    if (sheetCellH(d) > A4.CAP) return;
+    const k = sheetKey(d), it = sheet.find(x => sheetKey(x.d) === k);
+    if (it) it.n++; else sheet.push({ d, n: 1 });
+    added++;
+  });
+  sheetSave(); sheetDraw();
+  return added;
+}
+function b64bytes(dataUrl) { const bin = atob(dataUrl.split(",")[1]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+/** A4 の PDF を作る（1 枚の紙に 1 つの絵）。コンビニの印刷アプリに送れる */
+function sheetPdf(pages) {
+  const enc = new TextEncoder(), parts = [], offs = []; let pos = 0;
+  const put = x => { const u = typeof x === "string" ? enc.encode(x) : x; parts.push(u); pos += u.length; };
+  const obj = (n, body) => { offs[n] = pos; put(n + " 0 obj\n"); body(); put("\nendobj\n"); };
+  const pt = mm => (mm * 72 / 25.4).toFixed(2), n = pages.length;
+  put("%PDF-1.4\n");
+  obj(1, () => put("<< /Type /Catalog /Pages 2 0 R >>"));
+  obj(2, () => put("<< /Type /Pages /Count " + n + " /Kids [" + pages.map((_, i) => (3 + i * 3) + " 0 R").join(" ") + "] >>"));
+  pages.forEach((cv, i) => {
+    const jpg = b64bytes(cv.toDataURL("image/jpeg", 0.95)), a = 3 + i * 3;
+    const cs = "q " + pt(A4.W) + " 0 0 " + pt(A4.H) + " " + pt(A4.MARGIN) + " " + pt(297 - A4.MARGIN - A4.H) + " cm /Im0 Do Q";
+    obj(a, () => put("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pt(210) + " " + pt(297) + "] /Resources << /XObject << /Im0 " + (a + 2) + " 0 R >> >> /Contents " + (a + 1) + " 0 R >>"));
+    obj(a + 1, () => put("<< /Length " + cs.length + " >>\nstream\n" + cs + "\nendstream"));
+    obj(a + 2, () => { put("<< /Type /XObject /Subtype /Image /Width " + cv.width + " /Height " + cv.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpg.length + " >>\nstream\n"); put(jpg); put("\nendstream"); });
+    cv.width = cv.height = 1;   // 大きな絵のメモリーをすぐ返す
+  });
+  const xref = pos, cnt = 3 + n * 3;
+  let x = "xref\n0 " + cnt + "\n0000000000 65535 f \n";
+  for (let i = 1; i < cnt; i++) x += String(offs[i]).padStart(10, "0") + " 00000 n \n";
+  put(x + "trailer\n<< /Size " + cnt + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
+  return new Blob(parts, { type: "application/pdf" });
+}
+function sheetFull() { return sheetLayout().pages.slice(0, A4.MAXP).map((p, i) => sheetPage(p, A4.PX, i === 0)); }
+function sheetPdfSave() {
+  const note = $("a4Note"); note.textContent = "";
+  const file = new File([sheetPdf(sheetFull())], "z-diy-label-" + today() + ".pdf", { type: "application/pdf" });
+  let can = false; try { can = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { /* 共有できない */ }
+  if (can) { navigator.share({ files: [file] }).catch(e => { if (!e || e.name !== "AbortError") note.textContent = "共有の画面を開けませんでした。"; }); return; }
+  const url = URL.createObjectURL(file), a = document.createElement("a"); a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+function sheetPrint() {
+  const box = $("sheet"); box.textContent = "";
+  let ps = $("pageStyle"); if (!ps) { ps = document.createElement("style"); ps.id = "pageStyle"; document.head.append(ps); }
+  ps.textContent = "@page{size:A4;margin:" + A4.MARGIN + "mm}@media print{#sheet{display:block!important;columns:auto!important}#sheet img{display:block!important;width:" + A4.W + "mm!important;height:" + A4.H + "mm!important;margin:0!important;break-after:page;page-break-after:always;break-inside:avoid}#sheet img:last-child{break-after:auto;page-break-after:auto}}";
+  const imgs = sheetFull().map(cv => { const im = new Image(); im.alt = ""; im.src = cv.toDataURL("image/png"); cv.width = cv.height = 1; box.append(im); return im; });
   let done = false;
   const go = () => { if (!done) { done = true; window.print(); } };
   Promise.all(imgs.map(im => im.complete ? null : new Promise(r => { im.onload = im.onerror = r; }))).then(go);
-  setTimeout(go, 1500);
+  setTimeout(go, 2500);
 }
-$("printA4").addEventListener("click", () => printA4(favs));
+$("a4Add").addEventListener("click", () => {
+  const ok = sheetAdd([bagMode ? bagItem() : readForm()]);
+  $("sendNote").textContent = ok ? "A4 シートに足しました。" : "このビスは長すぎて、A4 に入りません。";
+});
+$("printA4").addEventListener("click", () => { $("setNote").textContent = favs.length ? "" : "よく使うビスがまだありません。"; sheetAdd(favs); });
 $("printSet").addEventListener("click", printSet);
-$("printOwned").addEventListener("click", () => printA4(OWNED, !!$("a4Size").value));   // そろえるときは表の順、長さに合わせるときは短い順（高さの近いラベルが同じ段に並び、紙のむだが少ない）
+$("printOwned").addEventListener("click", () => sheetAdd(OWNED));
+$("a4Print").addEventListener("click", sheetPrint);
+$("a4Pdf").addEventListener("click", sheetPdfSave);
+$("bagBtn").addEventListener("click", () => { bagMode = !bagMode; previewShop = false; bagDraw(); update(); });
+bagDraw();
+$("a4Clear").addEventListener("click", () => { if (confirm("A4 シートの中身を、全部消しますか。")) { sheet = []; sheetSave(); sheetDraw(); } });
+sheetDraw();
+if (document.fonts && document.fonts.load) document.fonts.load('700 80px "Oswald"').then(() => { sheetArt.clear(); sheetDraw(); }).catch(() => {});
+
 
 /* ---- Web アプリとしての部分 ---- */
 if (CAN_SHARE) {

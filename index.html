@@ -139,6 +139,8 @@ details[open] summary{margin-bottom:10px}
     <h2 id="h-out">いま印刷できる画像</h2>
     <img id="img" alt="印刷する画像">
     <button type="button" class="primary send" id="send" hidden>印刷へ送る</button>
+    <button type="button" class="primary send" id="bt" hidden>S1 で直接刷る</button>
+    <p class="note" id="btNote" hidden></p>
     <button type="button" class="send" id="a4Add">＋ A4 シートに足す</button>
     <p class="note" id="sendNote" role="status"></p>
   </section>
@@ -920,7 +922,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-09c";
+const VERSION = "2026-12-10b";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 
@@ -965,26 +967,47 @@ let bagMode = false, bagSize = "A7", bagThick = "";
 try { const v = JSON.parse(localStorage.getItem(BAG_KEY) || "{}"); bagMode = !!v.on; if (BAGS.some(b => b.k === v.size)) bagSize = v.size; if (BAG_THICKS.includes(v.thick)) bagThick = v.thick; } catch (e) { /* 無ければ初めの値 */ }
 function bagItem() { return { bag: bagSize, thick: bagThick }; }
 function bagName(d) { const b = BAGS.find(x => x.k === d.bag) || BAGS[0]; return "チャック袋 " + b.name + (b.sub ? " " + b.sub : "") + "（" + b.w + "×" + b.h + "）" + (d.thick ? " " + d.thick + "mm" : ""); }
+/* 太い斜めの字（工具メーカーのロゴのようなふんいき）。iPhone は Avenir Next、パソコンは Arial Black */
+const BAG_FONT = '"Avenir Next", "Arial Black", "Helvetica Neue", Arial, ' + FONT;
 function renderBag(d) {
   const b = BAGS.find(x => x.k === d.bag) || BAGS[0];
-  const { c, ctx } = newCanvas(BASE_H), W = THERMAL_WIDTH;
+  const { c, ctx } = newCanvas(BASE_H), W = THERMAL_WIDTH, H = BASE_H;
+  const f = (px) => { ctx.font = "italic 900 " + px + "px " + BAG_FONT; };
+  const arrow = (x1, y1, x2, y2) => { // 両はしに矢じりのある寸法線
+    const t = Math.atan2(y2 - y1, x2 - x1), s = 7; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(x1 + s * 0.8 * Math.cos(t), y1 + s * 0.8 * Math.sin(t)); ctx.lineTo(x2 - s * 0.8 * Math.cos(t), y2 - s * 0.8 * Math.sin(t)); ctx.stroke();
+    [[x1, y1, t], [x2, y2, t + Math.PI]].forEach(([px, py, r]) => { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + s * 1.3 * Math.cos(r + 0.38), py + s * 1.3 * Math.sin(r + 0.38)); ctx.lineTo(px + s * 1.3 * Math.cos(r - 0.38), py + s * 1.3 * Math.sin(r - 0.38)); ctx.closePath(); ctx.fill(); });
+  };
   ctx.fillStyle = "#000"; ctx.strokeStyle = "#000"; ctx.textBaseline = "alphabetic";
-  ctx.lineWidth = 4; ctx.strokeRect(8, 8, W - 16, BASE_H - 16);
-  ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(8, 54); ctx.lineTo(W - 8, 54); ctx.moveTo(8, 192); ctx.lineTo(W - 8, 192); ctx.moveTo(190, 64); ctx.lineTo(190, 182); ctx.stroke();
-  setFont(ctx, 26, true); ctx.textAlign = "left"; ctx.fillText("チャック袋" + (b.sub ? "（" + b.sub + "）" : ""), 20, 41);
-  if (d.thick) { setFont(ctx, 19, true); ctx.textAlign = "right"; ctx.fillText("厚さ " + d.thick + "mm", W - 20, 40); }
-  { // 袋の絵（たて・よこの比は本物と同じ）。中にサイズの名前
-    const sc = Math.min(156 / b.w, 120 / b.h), bw = b.w * sc, bh = b.h * sc, bx = 100 - bw / 2, by = 123 - bh / 2, zy = by + Math.max(9, bh * 0.1);
-    ctx.lineWidth = 4; ctx.strokeRect(bx, by, bw, bh);
-    ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx, zy); ctx.lineTo(bx + bw, zy); ctx.moveTo(bx, zy + 6); ctx.lineTo(bx + bw, zy + 6); ctx.stroke();
-    const px = Math.round(Math.min((by + bh - zy - 6) * 0.72, bw * 0.6));
-    ctx.textAlign = "center"; ctx.font = "700 " + px + "px " + NUM; ctx.fillText(b.name, 100, (zy + 6 + by + bh) / 2 + px * 0.37);
+  ctx.lineWidth = 5; ctx.strokeRect(6.5, 6.5, W - 13, H - 13);
+  // 題の黒い帯（白ぬき）
+  ctx.fillRect(6, 6, W - 12, 46); ctx.fillStyle = "#fff";
+  f(25); ctx.textAlign = "left"; ctx.fillText("チャック袋", 18, 39);
+  f(15); ctx.textAlign = "right"; ctx.fillText(d.thick ? "厚さ " + d.thick + "mm" : "内寸  mm", W - 18, 36);
+  ctx.fillStyle = "#000";
+  { // 袋の絵（たて・よこの比は本物と同じ）。中に、横と縦の寸法線と数字
+    const sc = Math.min(142 / b.w, 158 / b.h), bw = b.w * sc, bh = b.h * sc, bx = 102 - bw / 2, by = 144 - bh / 2, zy = by + Math.max(9, bh * 0.09);
+    ctx.lineWidth = 5; ctx.strokeRect(bx, by, bw, bh);
+    ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(bx, zy); ctx.lineTo(bx + bw, zy); ctx.moveTo(bx, zy + 6); ctx.lineTo(bx + bw, zy + 6); ctx.stroke();
+    ctx.fillRect(bx + bw - 16, zy - 3, 10, 12);
+    const hy = zy + 40, vx = bx + 20, vTop = hy + 12, vBot = by + bh - 7;
+    f(21); ctx.textAlign = "center"; ctx.fillText(String(b.w), bx + bw / 2, hy - 7); arrow(bx + 7, hy, bx + bw - 7, hy);
+    arrow(vx, vTop, vx, vBot);
+    ctx.save(); ctx.translate(vx + 28, (vTop + vBot) / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(String(b.h), 0, 0); ctx.restore();
+    f(12); ctx.textAlign = "right"; ctx.fillText("mm", bx + bw - 8, by + bh - 9);
   }
-  ctx.textAlign = "left"; setFont(ctx, 19, true); ctx.fillText("内寸", 204, 86);
-  ctx.font = "700 60px " + NUM; ctx.fillText(String(b.w), 256, 118); const ww = ctx.measureText(String(b.w)).width;
-  const hw = ctx.measureText(String(b.h)).width; ctx.fillText(String(b.h), 204, 180);
-  ctx.font = "700 30px " + NUM; ctx.fillText("×", 256 + ww + 8, 114); ctx.font = "700 20px " + NUM; ctx.fillText("mm", 204 + hw + 8, 180);
-  setFont(ctx, 19, true); ctx.fillText("横 " + b.w + "mm ／ 縦 " + b.h + "mm", 20, 219);
+  { // 右の黒い面（白ぬき）：上に袋の名前、下に横・縦
+    const px = 196, pw = W - 14 - px, cx = px + pw / 2;
+    ctx.fillRect(px, 60, pw, H - 74); ctx.fillStyle = "#fff"; ctx.textAlign = "center";
+    if (b.sub) { f(50); ctx.fillText(b.name, cx, 104); f(16); ctx.fillText(b.sub, cx, 124); } else { f(58); ctx.fillText(b.name, cx, 118); }
+    ctx.fillRect(px + 12, 132, pw - 24, 2);
+    const row = (label, value, y) => {
+      ctx.fillStyle = "#fff"; ctx.fillRect(px + 12, y - 22, 24, 24); ctx.fillStyle = "#000"; f(16); ctx.textAlign = "center"; ctx.fillText(label, px + 24, y - 4);
+      ctx.fillStyle = "#fff"; ctx.textAlign = "left"; f(30); ctx.fillText(String(value), px + 44, y); const w = ctx.measureText(String(value)).width; f(14); ctx.fillText("mm", px + 44 + w + 5, y);
+    };
+    row("横", b.w, 172); row("縦", b.h, 212);
+    ctx.fillStyle = "#000"; ctx.textAlign = "left";
+  }
   return c;
 }
 function bagDraw() {
@@ -1010,6 +1033,49 @@ function syncChips() {
   });
   box.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String($(b.dataset.k).value === b.dataset.v)));
 }
+/* ---- S1 で直接刷る：パソコンの Chrome / Edge から、Bluetooth で Luck Jingle S1 へそのまま送る（Web Bluetooth）。
+   iPhone の Safari では使えないので、ボタンは出さない。送り方は、ゲーミング PC で実機に刷れた形（2026-12-10）と同じ。
+   サービス FF00：FF02 に書く／FF01 が返事（"OK"・エラー）／FF03 が流量（01 NN＝あと NN 個送ってよい、02 LL HH＝1 回の大きさ） ---- */
+let lastCanvas = null, btDev = null, btBusy = false;
+const BT_ERR = { 1: "紙がありません", 2: "ふたが開いています", 3: "本体が熱くなっています", 19: "本体が熱くなっています", 4: "電池が少なくなっています" };
+function btBits(c) { // 幅 384 の白黒の点（1 行 48 バイト・上位ビットが左・1 が黒）
+  const w = THERMAL_WIDTH, h = c.height, src = document.createElement("canvas"); src.width = w; src.height = h;
+  const x = src.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.drawImage(c, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, out = new Uint8Array(48 * h);
+  for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const p = (y * w + i) * 4; if (d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114 < 128) out[y * 48 + (i >> 3)] |= 0x80 >> (i & 7); }
+  return { bits: out, rows: h };
+}
+async function btPrint(c, say) {
+  if (!btDev) btDev = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: "PPS1" }, { namePrefix: "S1" }, { services: [0xff00] }], optionalServices: [0xff00] });
+  say("つないでいます…");
+  const gatt = await btDev.gatt.connect();
+  try {
+    const sv = await gatt.getPrimaryService(0xff00), wr = await sv.getCharacteristic(0xff02), st = await sv.getCharacteristic(0xff01), fl = await sv.getCharacteristic(0xff03);
+    let credit = 0, size = 100, gotFlow = false, done = null, fail = null; const ended = new Promise((ok, ng) => { done = ok; fail = ng; });
+    fl.addEventListener("characteristicvaluechanged", e => { const v = e.target.value; if (v.byteLength >= 2 && v.getUint8(0) === 1) { credit += v.getUint8(1); gotFlow = true; } else if (v.byteLength >= 3 && v.getUint8(0) === 2) size = Math.max(20, Math.min(200, v.getUint8(1) | (v.getUint8(2) << 8))); });
+    st.addEventListener("characteristicvaluechanged", e => { const v = e.target.value; if (v.byteLength >= 2 && v.getUint8(0) === 0x4f && v.getUint8(1) === 0x4b) done(); else if (v.byteLength >= 2 && v.getUint8(0) === 0xff && BT_ERR[v.getUint8(1)]) fail(new Error(BT_ERR[v.getUint8(1)])); });
+    await fl.startNotifications(); await st.startNotifications();
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const send = async bytes => { // 流量の合図を待ちながら、小さく分けて書く。書けない時は、もっと小さくする
+      for (let o = 0; o < bytes.length;) {
+        if (gotFlow) { let t = 0; while (credit <= 0 && t < 3000) { await wait(10); t += 10; } credit--; } else await wait(15);
+        const part = bytes.subarray(o, o + size);
+        try { await wr.writeValueWithResponse(part); o += part.length; } catch (e) { if (size > 100) size = 100; else if (size > 20) size = 20; else throw e; }
+      }
+    };
+    const { bits, rows } = btBits(c);
+    await send(Uint8Array.of(0x10, 0xff, 0x40));
+    await send(Uint8Array.of(0x10, 0xff, 0x10, 0x00, 0x01));
+    await send(new Uint8Array(12));
+    await send(Uint8Array.of(0x10, 0xff, 0xf1, 0x03));
+    say("送っています…");
+    const job = new Uint8Array(8 + bits.length); job.set([0x1d, 0x76, 0x30, 0x00, 0x30, 0x00, rows & 255, rows >> 8]); job.set(bits, 8);
+    await send(job);
+    await send(Uint8Array.of(0x1b, 0x4a, 0x50));
+    await send(Uint8Array.of(0x10, 0xff, 0xf1, 0x45));
+    await Promise.race([ended, wait(20000).then(() => { throw new Error("プリンターから返事がありません"); })]);
+  } finally { try { gatt.disconnect(); } catch (e) { /* もう切れている */ } }
+}
 function update() {
   syncChips();
   try {
@@ -1024,6 +1090,7 @@ function update() {
       c = s2;
     }
     const w = c.width, h = c.height;
+    lastCanvas = c;
     const url = toMonochromePng(c);
     $("img").src = url;
     // 押したその場で共有を呼べるように、画像のファイルを先に作っておく
@@ -1432,6 +1499,16 @@ $("printSet").addEventListener("click", printSet);
 $("printOwned").addEventListener("click", () => sheetAdd(OWNED));
 $("a4Print").addEventListener("click", sheetPrint);
 $("a4Pdf").addEventListener("click", sheetPdfSave);
+if (navigator.bluetooth) {
+  $("bt").hidden = false;
+  $("bt").addEventListener("click", async () => {
+    if (btBusy || !lastCanvas) return; btBusy = true;
+    const say = t => { $("btNote").hidden = false; $("btNote").textContent = t; };
+    try { await btPrint(lastCanvas, say); say("刷りました"); if (!previewShop && !bagMode) addHist(readForm(), readPaper().copies); }
+    catch (e) { if (e && e.name === "NotFoundError") say("プリンターをえらんでいません"); else { btDev = null; say("刷れませんでした：" + (e && e.message ? e.message : "つながりません")); } }
+    btBusy = false;
+  });
+}
 $("bagBtn").addEventListener("click", () => { bagMode = !bagMode; previewShop = false; bagDraw(); update(); });
 bagDraw();
 $("a4Clear").addEventListener("click", () => { if (confirm("A4 シートの中身を、全部消しますか。")) { sheet = []; sheetSave(); sheetDraw(); } });

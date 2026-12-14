@@ -629,11 +629,16 @@ function drawLabelDesign(ctx, d, Wd, fit, low, mm) {
   const sl = Math.min(full, Math.max(16, want * k));
   const th = Math.min(/コーススレッド/.test(d.type || "") ? 44 : 50, Math.max(k < 1 ? 14 : 20, (isFinite(dv) ? dv : 3.8) * 12 * k), Math.max(12, sl * 0.9));   // 太さのちがいが出るよう、太さに比例
   if (ring) {
-    // 横から見た輪：幅＝外の径（実寸）、高さ＝厚さ（実寸・最低 4 ドット）。穴は点線
-    const tk = Math.min(YR - YA - 14, Math.max(4, (isFinite(lv) ? lv : 1) * U)), cy = (YA + YR) / 2;
-    ctx.fillStyle = metalColor(d); ctx.strokeStyle = K; ctx.lineWidth = 3;
-    ctx.fillRect(sx, cy - tk / 2, sl, tk); ctx.strokeRect(sx, cy - tk / 2, sl, tk);
-    if (isFinite(dv)) { const hw = Math.min(sl - 6, dv * U), hx = sx + (sl - hw) / 2; ctx.lineWidth = 2; ctx.strokeStyle = /黒|ブロンズ|茶/.test(d.material || "") ? "#fff" : K; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(hx, cy - tk / 2); ctx.lineTo(hx, cy + tk / 2); ctx.moveTo(hx + hw, cy - tk / 2); ctx.lineTo(hx + hw, cy + tk / 2); ctx.stroke(); ctx.setLineDash([]); ctx.strokeStyle = K; }
+    // ななめ上から見た輪（立体・七塚さん 2026-12-14 B）：幅＝外の径（実寸）、厚さ＝実寸（最低 4 ドット）。上の面は白、穴は黒、側面は材質の色
+    const av = YR - YA - 10, tk0 = Math.max(4, (isFinite(lv) ? lv : 1) * U), rx = sl / 2, ccx = sx + rx;
+    const ry = Math.max(5, Math.min(rx * 0.32, (av - Math.min(tk0, av * 0.5)) / 2)), tk = Math.min(tk0, av - ry * 2), ty = (YA + YR) / 2 - tk / 2;
+    const dark = /黒|ブロンズ|茶/.test(d.material || "");
+    ctx.lineWidth = 2.5; ctx.strokeStyle = K; ctx.fillStyle = metalColor(d);
+    ctx.beginPath(); ctx.moveTo(ccx - rx, ty); ctx.lineTo(ccx - rx, ty + tk); ctx.ellipse(ccx, ty + tk, rx, ry, 0, Math.PI, 0, true); ctx.lineTo(ccx + rx, ty); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.ellipse(ccx, ty, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    const q = isFinite(dv) ? Math.min(0.85, dv * U / sl) : 0.45;
+    ctx.fillStyle = K; ctx.beginPath(); ctx.ellipse(ccx, ty, rx * q, ry * q, 0, 0, Math.PI * 2); ctx.fill();
+    if (dark) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(ccx, ty + tk, rx - 3, ry - 2, 0, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke(); ctx.strokeStyle = K; }
   } else {
   ctx.save();
   ctx.translate(sx, (YA + YR) / 2); ctx.rotate(-Math.PI / 2);
@@ -960,7 +965,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo", "od"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-14h";
+const VERSION = "2026-12-14i";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 

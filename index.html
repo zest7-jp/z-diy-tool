@@ -158,13 +158,16 @@ details[open] summary{margin-bottom:10px}
           <select id="shrink"><option value="1">100%（実寸）</option><option value="0.92">少し小さく（92%）</option></select>
         </label>
         <label class="full">ビスの種類
-          <select id="type"><option>コーススレッド</option><option>スリムビス</option><option>極細ビス</option><option>ミニビス</option><option>細ビス（全ネジ）</option><option>皿タッピング</option><option>トラスタッピング</option><option>なべタッピング</option><option>木ネジ</option><option>ドリルビス</option><option>小ネジ</option><option>ボルト</option><option>釘</option><option>小鋲</option></select>
+          <select id="type"><option>コーススレッド</option><option>スリムビス</option><option>極細ビス</option><option>ミニビス</option><option>細ビス（全ネジ）</option><option>皿タッピング</option><option>トラスタッピング</option><option>なべタッピング</option><option>木ネジ</option><option>ドリルビス</option><option>小ネジ</option><option>ボルト</option><option>釘</option><option>小鋲</option><option>座金</option><option>スペーサー</option></select>
         </label>
-        <label>太さ (mm)
-          <select id="dia"><option>0.9</option><option>1.0</option><option>1.2</option><option>1.4</option><option>1.5</option><option>1.8</option><option>2.0</option><option>2.1</option><option>2.4</option><option>2.6</option><option>2.7</option><option>3</option><option>3.1</option><option>3.3</option><option>3.5</option><option>3.8</option><option>4</option><option>4.2</option><option>4.5</option><option>4.8</option><option>5</option><option>5.3</option><option>6</option></select>
+        <label><span id="lblDia">太さ (mm)</span>
+          <select id="dia"><option>0.9</option><option>1.0</option><option>1.2</option><option>1.4</option><option>1.5</option><option>1.8</option><option>2.0</option><option>2.1</option><option>2.4</option><option>2.6</option><option>2.7</option><option>3</option><option>3.1</option><option>3.3</option><option>3.5</option><option>3.8</option><option>4</option><option>4.2</option><option>4.5</option><option>4.8</option><option>5</option><option>5.3</option><option>6</option><option>8</option><option>10</option></select>
         </label>
-        <label>長さ (mm)
-          <select id="len"><option>6</option><option>8</option><option>10</option><option>12</option><option>13</option><option>15</option><option>16</option><option>18</option><option>19</option><option>20</option><option>22</option><option>24</option><option>25</option><option>28</option><option>30</option><option>32</option><option>35</option><option>38</option><option>40</option><option>41</option><option>45</option><option>50</option><option>51</option><option>55</option><option>57</option><option>60</option><option>65</option><option>70</option><option>75</option><option>80</option><option>90</option><option>100</option><option>120</option></select>
+        <label><span id="lblLen">長さ (mm)</span>
+          <select id="len"><option>6</option><option>8</option><option>10</option><option>12</option><option>13</option><option>15</option><option>16</option><option>18</option><option>19</option><option>20</option><option>22</option><option>24</option><option>25</option><option>28</option><option>30</option><option>32</option><option>35</option><option>38</option><option>40</option><option>41</option><option>45</option><option>50</option><option>51</option><option>55</option><option>57</option><option>60</option><option>65</option><option>70</option><option>75</option><option>80</option><option>90</option><option>100</option><option>120</option><option value="">（書かない）</option></select>
+        </label>
+        <label id="odBox" style="display:none">外の径 (mm)
+          <input id="od" inputmode="decimal" autocomplete="off" placeholder="空でもよい">
         </label>
         <label>頭の形
           <select id="head"><option>皿</option><option>ラッパ</option><option>なべ</option><option>トラス</option><option>六角</option><option value="">（書かない）</option></select>
@@ -471,7 +474,7 @@ function drawHeadTop(ctx, cx, cy, r, head, dark, dia) {
 
 /** ラベルのデザイン。ビスの絵は実寸（1mm = 8 ドット）。45mm までは横、それより長いビスは縦長のラベル */
 const MM = 8, LONG_OVER = 45;
-function isLong(d) { const lv = parseFloat(d.len); return isFinite(lv) && lv > LONG_OVER; }
+function isLong(d) { if (isRing(d)) return false; const lv = parseFloat(d.len); return isFinite(lv) && lv > LONG_OVER; }
 function labelTxt(ctx, color, t, x, y, px, maxW, align, num) {
   FAM = num ? NUM : null;
   const r = fitText(ctx, String(t), px, true, maxW);
@@ -570,6 +573,23 @@ function titleBand(ctx, d, x0, y0, x1, y1, px) {
   if (mat) { setFont(ctx, Math.round(f * 0.86), true); ctx.fillText(mat, x0 + 12 + w1, y); }
 }
 
+/** 座金・スペーサー（輪の部品・2026-12-14）。太さ＝穴の径、長さ＝厚さ、od＝外の径 */
+const RING_RE = /座金|ワッシャ|スペーサ|カラー/;
+function isRing(d) { return RING_RE.test(d.type || ""); }
+/** 輪の大きさの字：外と穴があれば「Φ15×Φ8×5」、穴だけなら「D5」 */
+function ringSize(d) {
+  const od = String(d.od || "").trim(), id = String(d.dia || ""), t = String(d.len || "");
+  if (od) return ["Φ" + od, id ? "Φ" + id : "", t].filter(Boolean).join("×");
+  return [id ? "D" + id : "", t ? "厚さ" + t : ""].filter(Boolean).join(" ");
+}
+/** 上から見た輪（二重丸）。穴の大きさは外と穴の比で */
+function drawRingTop(ctx, cx, cy, r, d) {
+  const od = parseFloat(d.od), id = parseFloat(d.dia), q = isFinite(od) && isFinite(id) && od > id ? id / od : 0.45;
+  ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(cx, cy, Math.max(4, r * q), 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#000";
+}
+
 /** 横のラベル（幅 Wd × 高さ 240）。上から：種類 → 長さ・太さ・ビット（黒地に白）→ ビスの絵（実寸）→ 目盛り → 材質など */
 function drawLabelDesign(ctx, d, Wd, fit, low, mm) {
   // mm：1mm を何ドットで描くか（ふつうは MM）。横長ラベルは全体を 1.6 倍に広げて描くので、その分だけ小さい値をもらう
@@ -590,21 +610,37 @@ function drawLabelDesign(ctx, d, Wd, fit, low, mm) {
   // 長さ（いちばん大きく・黒地に白）
   // 左：太さ × 長さ（袋と同じ順・長さがいちばん大きい）。右：頭を上から見た印と、すぐ横にビットの番手
   ctx.fillStyle = K; ctx.fillRect(XD - 1, YT + 9, 2, YA - YT - 18);
+  const ring = isRing(d);
+  if (ring) {
+    const rs = ringSize(d) || d.memo || "";   // 寸法がなければ、メモ（例：W-C）を大きく
+    if (rs) { FAM = NUM; ctx.textBaseline = "alphabetic"; let f = 72; setFont(ctx, f, true); while (ctx.measureText(rs).width > XD - X0 - 22 && f > 26) { f -= 2; setFont(ctx, f, true); } ctx.fillStyle = K; ctx.textAlign = "left"; ctx.fillText(rs, X0 + 10, YA - 10); FAM = null; ctx.textBaseline = "middle"; }
+    drawRingTop(ctx, XD + 9 + 29, (YT + YA) / 2 + 1, 29, d);
+  } else {
   if (d.len) sizeRun(ctx, d, X0 + 10, YA - 8, XD - X0 - 18, 76);
   headAndBit(ctx, d, XD + 9, X1 - 8, (YT + YA) / 2 + 1, 29, 42, 28);
+  }
 
   // ビスの絵：実寸
   const sx = X0 + 7, full = X1 - 4 - sx;
   const dv = parseFloat(d.dia), lv = parseFloat(d.len);
   // fit（大きさをそろえる）のとき、入りきらない長いビスは絵と目盛りを同じ割合で縮める（k < 1）
-  const want = (isFinite(lv) ? lv : 30) * M, sc = fit && want > full ? Math.max(2, Math.ceil(want / (full - 24))) : 1, k = 1 / sc, U = M * k;   // 尺度は 1/2・1/3…のきりのよい数
+  const ow = parseFloat(d.od), rw = ring ? (isFinite(ow) ? ow : isFinite(dv) ? dv * 2.2 : 10) : 0;   // 輪は外の径の幅で描く
+  const want = (ring ? rw : isFinite(lv) ? lv : 30) * M, sc = fit && want > full ? Math.max(2, Math.ceil(want / (full - 24))) : 1, k = 1 / sc, U = M * k;   // 尺度は 1/2・1/3…のきりのよい数
   const sl = Math.min(full, Math.max(16, want * k));
   const th = Math.min(/コーススレッド/.test(d.type || "") ? 44 : 50, Math.max(k < 1 ? 14 : 20, (isFinite(dv) ? dv : 3.8) * 12 * k), Math.max(12, sl * 0.9));   // 太さのちがいが出るよう、太さに比例
+  if (ring) {
+    // 横から見た輪：幅＝外の径（実寸）、高さ＝厚さ（実寸・最低 4 ドット）。穴は点線
+    const tk = Math.min(YR - YA - 14, Math.max(4, (isFinite(lv) ? lv : 1) * U)), cy = (YA + YR) / 2;
+    ctx.fillStyle = metalColor(d); ctx.strokeStyle = K; ctx.lineWidth = 3;
+    ctx.fillRect(sx, cy - tk / 2, sl, tk); ctx.strokeRect(sx, cy - tk / 2, sl, tk);
+    if (isFinite(dv)) { const hw = Math.min(sl - 6, dv * U), hx = sx + (sl - hw) / 2; ctx.lineWidth = 2; ctx.strokeStyle = /黒|ブロンズ|茶/.test(d.material || "") ? "#fff" : K; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(hx, cy - tk / 2); ctx.lineTo(hx, cy + tk / 2); ctx.moveTo(hx + hw, cy - tk / 2); ctx.lineTo(hx + hw, cy + tk / 2); ctx.stroke(); ctx.setLineDash([]); ctx.strokeStyle = K; }
+  } else {
   ctx.save();
   ctx.translate(sx, (YA + YR) / 2); ctx.rotate(-Math.PI / 2);
   const so = screwOpt(d); so.shank = Math.round(so.shank * k * M / MM);   // 尺度を縮めたら、軸の長さも同じ割合で縮める
   drawScrew(ctx, -th / 2, 0, th, sl, d.head, metalColor(d), K, so);
   ctx.restore();
+  }
 
   // 目盛り（ものさしの帯）：実寸。1mm・5mm・10mm のきざみと、10mm ごとの数字
   ctx.fillStyle = K; ctx.textBaseline = "middle"; ctx.textAlign = "left";
@@ -623,7 +659,7 @@ function drawLabelDesign(ctx, d, Wd, fit, low, mm) {
   ctx.textBaseline = "middle";
   const ry = (YC + Y1) / 2 - 1, rest = [d.use, d.head].filter(Boolean).join("・");
   let mw = 0;
-  if (d.memo) mw = txt(K, d.memo, X1 - 10, ry, 15, (X1 - X0) * 0.42, "right") + 14;
+  if (d.memo && !(ring && !ringSize(d))) mw = txt(K, d.memo, X1 - 10, ry, 15, (X1 - X0) * 0.42, "right") + 14;
   if (rest) txt(K, rest, X0 + 10, ry, 15, X1 - X0 - 20 - mw);
   ctx.fillStyle = K; ctx.strokeStyle = K;
 }
@@ -824,7 +860,7 @@ function renderLabel(d, paper) {
     drawLabelDesign(ctx, d, Math.round(paper.uniW * MM), true, low);
     return c;
   }
-  if (paper.style === "tag") {
+  if (paper.style === "tag" && !isRing(d)) {
     // タグ：どの長さのビスも 幅 48mm × 高さ 25mm。切れ目のある紙では、1 枚の高さに合わせて縮めて、まん中に置く
     const cut = paper.mode === "cut", cell = cut ? Math.round(paper.labelH * DOTS_PER_MM) : TAG_H, G = cut ? Math.round(paper.gap * DOTS_PER_MM) : 0;
     const s = Math.min(1, cell / TAG_H);
@@ -922,9 +958,9 @@ function renderShop(items, paper) {
 
 /* ---- 画面 ---- */
 const $ = id => document.getElementById(id);
-const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
+const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo", "od"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-14g";
+const VERSION = "2026-12-14h";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 
@@ -1164,7 +1200,14 @@ function initOther() {
     });
   });
 }
-function setType(v) { if (v) setSel("type", v); limitDia(); }
+function setType(v) { if (v) setSel("type", v); limitDia(); ringUI(); }
+/** 座金・スペーサーのときは、欄の名前を「穴の径」「厚さ」にして「外の径」を出す */
+function ringUI() {
+  const r = isRing({ type: $("type").value });
+  $("lblDia").textContent = r ? "穴の径 (mm)" : "太さ (mm)"; $("lblLen").textContent = r ? "厚さ (mm)" : "長さ (mm)";
+  $("odBox").style.display = r ? "" : "none";
+  if (!r) $("od").value = "";
+}
 /** 釘・小鋲は細い物だけ選べるようにする（2.4mm まで・七塚さん 2026-12-14）。太い太さは選べない（灰色） */
 const NAIL_MAX = 2.4;
 function limitDia(fix) {
@@ -1182,7 +1225,7 @@ function mkBtn(text, cls, fn, aria) {
 /** 保存してあるビスを入力欄に入れて、下に画像を出す（よく使うビス・履歴で共通） */
 function applyScrew(d) {
   previewShop = false;
-  $("memo").value = d.memo || "";
+  $("memo").value = d.memo || ""; $("od").value = d.od || "";
   setSel("dia", d.dia); setSel("head", d.head); setSel("use", d.use); setSel("bit", d.bit === undefined ? "2番" : d.bit);
   setSel("len", d.len);
   setSel("material", d.material);
@@ -1305,7 +1348,8 @@ drawFavs(); drawShop(); drawHist();
 $("histClear").addEventListener("click", () => { if (confirm("印刷の履歴を全部消します。よろしいですか？")) { hist = []; drawHist(); save(); } });
 FIELDS.concat(["labelH", "gap", "copies", "style", "shrink"]).forEach(id => $(id).addEventListener("input", () => { previewShop = false; update(); }));
 $("type").addEventListener("change", () => {
-  limitDia(true);
+  limitDia(true); ringUI();
+  if (isRing({ type: $("type").value })) { setSel("head", ""); setSel("len", ""); setSel("bit", ""); setSel("use", ""); update(); return; }
   const t = $("type").value;
   const h = /トラス/.test(t) ? "トラス" : /なべ/.test(t) ? "なべ" : /コーススレッド/.test(t) ? "ラッパ"
     : /皿|スリム|極細|木ネジ/.test(t) ? "皿" : /ボルト/.test(t) ? "六角" : /釘|鋲|くぎ|びょう/.test(t) ? "" : null;
@@ -1318,7 +1362,7 @@ $("type").addEventListener("change", () => {
 /** ビットの番手の見当：太さ 3.1 以下と極細は 1 番、5.5 以上は 3 番、ほかは 2 番（袋の表示とちがえば手で直す） */
 function autoBit() {
   const t = $("type").value, v = parseFloat($("dia").value);
-  setSel("bit", /釘|鋲|くぎ|びょう|ボルト/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番");
+  setSel("bit", /釘|鋲|くぎ|びょう|ボルト|座金|ワッシャ|スペーサ|カラー/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番");
 }
 $("dia").addEventListener("change", () => { autoBit(); update(); });
 $("modeCut").addEventListener("click", () => { setMode("cut"); update(); });

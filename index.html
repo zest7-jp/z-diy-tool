@@ -188,7 +188,7 @@ details[open] summary{margin-bottom:10px}
           <select id="use"><option>木材用</option><option>薄鉄板・木材用</option><option>軽天材用</option><option>鉄板用</option><option>コンクリート用</option><option>装飾用</option><option>木工作用</option><option value="">（書かない）</option></select>
         </label>
         <label>ドライバーのビット
-          <select id="bit"><option>1番</option><option selected>2番</option><option>3番</option><option value="">（書かない）</option></select>
+          <select id="bit"><option>1番</option><option selected>2番</option><option>3番</option><option value="1番±">1番±（プラスマイナス）</option><option value="2番±">2番±（プラスマイナス）</option><option value="3番±">3番±（プラスマイナス）</option><option value="">（書かない）</option></select>
         </label>
         <label class="full">メモ（空でもよい）
           <input id="memo" autocomplete="off">
@@ -846,7 +846,9 @@ function drawHeadIcon(ctx, cx, cy, r, d, inv) {
   if (/トラス|なべ|鍋|丸/.test(hd)) { ctx.lineWidth = Math.max(2, r * 0.06); ctx.beginPath(); ctx.arc(cx, cy, r * 0.84, 0, Math.PI * 2); ctx.stroke(); }
   if (!/釘|鋲|くぎ|びょう/.test(ty) && d.bit) {
     const k = /1/.test(d.bit) ? 0.8 : /3/.test(d.bit) ? 1.15 : 1, a = r * 0.56 * k, t = r * 0.2 * k;
-    ctx.fillRect(cx - a, cy - t / 2, a * 2, t); ctx.fillRect(cx - t / 2, cy - a, t, a * 2);
+    // プラスマイナス（±）：横の溝だけ頭の端まで伸ばす（マイナスドライバーでも回せる形・2026-12-14）
+    const ax = /±/.test(d.bit) ? r * (/六角/.test(hd) ? 0.98 : 0.9) : a;
+    ctx.fillRect(cx - ax, cy - t / 2, ax * 2, t); ctx.fillRect(cx - t / 2, cy - a, t, a * 2);
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.PI / 4); ctx.fillRect(-t * 0.8, -t * 0.8, t * 1.6, t * 1.6); ctx.restore();
   }
   ctx.fillStyle = "#000"; ctx.strokeStyle = "#000";
@@ -975,7 +977,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo", "od"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-14p";
+const VERSION = "2026-12-14q";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 

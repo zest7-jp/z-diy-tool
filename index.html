@@ -969,7 +969,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo", "od"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-14m";
+const VERSION = "2026-12-14n";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 
@@ -1233,7 +1233,8 @@ function ringUI() {
   // 厚さの一覧：輪のときは薄い数字（0.5〜5）を出し、ネジにもどしたら消す（2026-12-14）
   const ls = $("len");
   if (r) RING_T.forEach(v => { if (!Array.from(ls.options).some(o => o.value === v)) { addOpt("len", v); const o = Array.from(ls.options).find(x => x.value === v); if (o) o.dataset.ring = "1"; } });
-  else { if ((ls.selectedOptions[0] || {}).dataset?.ring || ls.value === "") ls.value = "32"; Array.from(ls.options).forEach(o => { if (o.dataset.ring) o.remove(); }); }
+  const blank = Array.from(ls.options).find(o => o.value === ""); if (blank) { blank.disabled = !r; blank.hidden = !r; }   // 長さの「（書かない）」は輪のときだけ
+  if (!r) { if ((ls.selectedOptions[0] || {}).dataset?.ring || ls.value === "") ls.value = "32"; Array.from(ls.options).forEach(o => { if (o.dataset.ring) o.remove(); }); }
   if (!r) $("od").value = "";
 }
 /** 釘・小鋲は細い物だけ選べるようにする（2.4mm まで・七塚さん 2026-12-14）。太い太さは選べない（灰色） */

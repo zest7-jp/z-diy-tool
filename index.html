@@ -173,7 +173,7 @@ details[open] summary{margin-bottom:10px}
           <select id="head"><option>皿</option><option>ラッパ</option><option>なべ</option><option>トラス</option><option>六角</option><option value="">（書かない）</option></select>
         </label>
         <label>色・材質
-          <select id="material"><option>ユニクロ</option><option>ステンレス</option><option>黒</option><option>ブロンズ</option><option>クロメート</option><option>三価クロメート</option><option>真鍮</option><option value="">（書かない）</option></select>
+          <select id="material"><option>ユニクロ</option><option>ステンレス</option><option>黒</option><option>ブロンズ</option><option>クロメート</option><option>三価クロメート</option><option>真鍮</option><option>プラスチック黒</option><option>プラスチック白</option><option value="">（書かない）</option></select>
         </label>
         <label>用途
           <select id="use"><option>木材用</option><option>薄鉄板・木材用</option><option>軽天材用</option><option>鉄板用</option><option>コンクリート用</option><option>装飾用</option><option>木工作用</option><option value="">（書かない）</option></select>
@@ -631,7 +631,8 @@ function drawLabelDesign(ctx, d, Wd, fit, low, mm) {
   if (ring) {
     // ななめ上から見た輪（立体・七塚さん 2026-12-14 B）：幅＝外の径（実寸）、厚さ＝実寸（最低 4 ドット）。上の面は白、穴は黒、側面は材質の色
     const av = YR - YA - 10, tk0 = Math.max(4, (isFinite(lv) ? lv : 1) * U), rx = sl / 2, ccx = sx + rx;
-    const ry = Math.max(5, Math.min(rx * 0.32, (av - Math.min(tk0, av * 0.5)) / 2)), tk = Math.min(tk0, av - ry * 2), ty = (YA + YR) / 2 - tk / 2;
+    // 厚さは実寸を先に取り、残りで上の面の楕円を描く（厚いスペーサーが薄く見えないように・2026-12-14）
+    const tk = Math.min(tk0, av - 10), ry = Math.max(5, Math.min(rx * 0.32, (av - tk) / 2)), ty = (YA + YR) / 2 - tk / 2;
     const dark = /黒|ブロンズ|茶/.test(d.material || "");
     ctx.lineWidth = 2.5; ctx.strokeStyle = K; ctx.fillStyle = metalColor(d);
     ctx.beginPath(); ctx.moveTo(ccx - rx, ty); ctx.lineTo(ccx - rx, ty + tk); ctx.ellipse(ccx, ty + tk, rx, ry, 0, Math.PI, 0, true); ctx.lineTo(ccx + rx, ty); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -965,7 +966,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo", "od"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-14j";
+const VERSION = "2026-12-14k";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 

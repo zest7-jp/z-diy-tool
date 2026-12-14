@@ -531,7 +531,7 @@ function shankMm(d) {
   if ((/コーススレッド/.test(d.type || "") && lv >= 38) || /半ネジ/.test(t)) return Math.max(Math.min(8, lv * 0.4), lv * 0.2);
   return 0;
 }
-function screwOpt(d) { return { blunt: /小ネジ|ボルト/.test(d.type || ""), nail: /釘|鋲/.test(d.type || ""),
+function screwOpt(d) { return { blunt: /小ネジ|ボルト/.test(d.type || ""), nail: /釘|鋲|くぎ|びょう/.test(d.type || ""),
   coarse: /コーススレッド/.test(d.type || ""), slim: /スリム|極細|ミニ/.test(d.type || ""),
   knurl: /極細/.test(d.type || ""), shank: Math.round(shankMm(d) * MM) }; }
 
@@ -539,7 +539,7 @@ function screwOpt(d) { return { blunt: /小ネジ|ボルト/.test(d.type || ""),
 let COLOR = false, MINI_INK = true;
 // 名前の一部で決める（「コーススレッド（太軸）」「スリムネジ」「サッシ木ネジ」も同じ仲間の色になる）
 const TYPE_COLORS = [[/コーススレッド/, "#E8590C"], [/スリム/, "#1C6DD0"], [/極細/, "#2B9348"], [/ミニ/, "#D6336C"], [/皿タッピング/, "#D62839"], [/トラス/, "#7B2CBF"],
-  [/なべ|鍋/, "#5C940D"], [/木ネジ/, "#8D5524"], [/ドリル/, "#0B7285"], [/小ネジ/, "#495057"], [/ボルト/, "#1D3557"], [/釘|鋲/, "#6C584C"]];
+  [/なべ|鍋/, "#5C940D"], [/木ネジ/, "#8D5524"], [/ドリル/, "#0B7285"], [/小ネジ/, "#495057"], [/ボルト/, "#1D3557"], [/釘|鋲|くぎ|びょう/, "#6C584C"]];
 function typeColor(d) { if (!COLOR) return null; const m = TYPE_COLORS.find(([re]) => re.test(d.type || "")); return m ? m[1] : null; }
 function metalColor(d) {
   // 白黒（サーマル）：ぬりつぶすのは黒のビスだけ。ほかは輪郭だけで、中は白
@@ -791,7 +791,7 @@ function drawHeadIcon(ctx, cx, cy, r, d, inv) {
   else { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); }
   ctx.strokeStyle = B; ctx.fillStyle = B;
   if (/トラス|なべ|鍋|丸/.test(hd)) { ctx.lineWidth = Math.max(2, r * 0.06); ctx.beginPath(); ctx.arc(cx, cy, r * 0.84, 0, Math.PI * 2); ctx.stroke(); }
-  if (!/釘|鋲/.test(ty) && d.bit) {
+  if (!/釘|鋲|くぎ|びょう/.test(ty) && d.bit) {
     const k = /1/.test(d.bit) ? 0.8 : /3/.test(d.bit) ? 1.15 : 1, a = r * 0.56 * k, t = r * 0.2 * k;
     ctx.fillRect(cx - a, cy - t / 2, a * 2, t); ctx.fillRect(cx - t / 2, cy - a, t, a * 2);
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.PI / 4); ctx.fillRect(-t * 0.8, -t * 0.8, t * 1.6, t * 1.6); ctx.restore();
@@ -922,7 +922,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-14e";
+const VERSION = "2026-12-14f";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 
@@ -1166,7 +1166,7 @@ function setType(v) { if (v) setSel("type", v); limitDia(); }
 /** 釘・小鋲は細い物だけ選べるようにする（2.4mm まで・七塚さん 2026-12-14）。太い太さは選べない（灰色） */
 const NAIL_MAX = 2.4;
 function limitDia(fix) {
-  const nail = /釘|鋲/.test($("type").value), sel = $("dia");
+  const nail = /釘|鋲|くぎ|びょう/.test($("type").value), sel = $("dia");
   Array.from(sel.options).forEach(o => { const n = parseFloat(o.value); o.disabled = nail && isFinite(n) && n > NAIL_MAX; });
   if (fix && nail && parseFloat(sel.value) > NAIL_MAX) setSel("dia", "1.5");
 }
@@ -1306,8 +1306,8 @@ $("type").addEventListener("change", () => {
   limitDia(true);
   const t = $("type").value;
   const h = /トラス/.test(t) ? "トラス" : /なべ/.test(t) ? "なべ" : /コーススレッド/.test(t) ? "ラッパ"
-    : /皿|スリム|極細|木ネジ/.test(t) ? "皿" : /ボルト/.test(t) ? "六角" : null;
-  if (h) setSel("head", h);
+    : /皿|スリム|極細|木ネジ/.test(t) ? "皿" : /ボルト/.test(t) ? "六角" : /釘|鋲|くぎ|びょう/.test(t) ? "" : null;
+  if (h !== null) setSel("head", h);
   const u = /タッピング/.test(t) ? "薄鉄板・木材用" : /コーススレッド|スリム|極細|木ネジ/.test(t) ? "木材用" : /ドリル/.test(t) ? "鉄板用" : null;
   if (u) setSel("use", u);
   autoBit();
@@ -1316,7 +1316,7 @@ $("type").addEventListener("change", () => {
 /** ビットの番手の見当：太さ 3.1 以下と極細は 1 番、5.5 以上は 3 番、ほかは 2 番（袋の表示とちがえば手で直す） */
 function autoBit() {
   const t = $("type").value, v = parseFloat($("dia").value);
-  setSel("bit", /釘|鋲|ボルト/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番");
+  setSel("bit", /釘|鋲|くぎ|びょう|ボルト/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番");
 }
 $("dia").addEventListener("change", () => { autoBit(); update(); });
 $("modeCut").addEventListener("click", () => { setMode("cut"); update(); });
@@ -1350,7 +1350,7 @@ const SIZE_SETS = {
   "皿タッピング": [["3", [8, 10, 12, 16, 20]], ["3.5", [12, 16, 20, 25]], ["4", [12, 16, 20, 25, 30]]],
   "トラスタッピング": [["3", [8, 10, 12, 16]], ["4", [8, 10, 12, 16, 20, 25]]]
 };
-function bitFor(t, dia) { const v = parseFloat(dia); return /釘|鋲|ボルト/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番"; }
+function bitFor(t, dia) { const v = parseFloat(dia); return /釘|鋲|くぎ|びょう|ボルト/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番"; }
 function printSet() {
   const d = readForm(), set = SIZE_SETS[d.type];
   if (!set) { $("setNote").textContent = "全サイズの表があるのは、コーススレッド・スリムビス・極細ビス・皿タッピング・トラスタッピングです。"; return; }

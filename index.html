@@ -965,7 +965,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo", "od"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-14i";
+const VERSION = "2026-12-14j";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 
@@ -1367,7 +1367,7 @@ $("type").addEventListener("change", () => {
 /** ビットの番手の見当：太さ 3.1 以下と極細は 1 番、5.5 以上は 3 番、ほかは 2 番（袋の表示とちがえば手で直す） */
 function autoBit() {
   const t = $("type").value, v = parseFloat($("dia").value);
-  setSel("bit", /釘|鋲|くぎ|びょう|ボルト|座金|ワッシャ|スペーサ|カラー/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番");
+  setSel("bit", /釘|鋲|くぎ|びょう|座金|ワッシャ|スペーサ|カラー/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番");
 }
 $("dia").addEventListener("change", () => { autoBit(); update(); });
 $("modeCut").addEventListener("click", () => { setMode("cut"); update(); });
@@ -1401,7 +1401,7 @@ const SIZE_SETS = {
   "皿タッピング": [["3", [8, 10, 12, 16, 20]], ["3.5", [12, 16, 20, 25]], ["4", [12, 16, 20, 25, 30]]],
   "トラスタッピング": [["3", [8, 10, 12, 16]], ["4", [8, 10, 12, 16, 20, 25]]]
 };
-function bitFor(t, dia) { const v = parseFloat(dia); return /釘|鋲|くぎ|びょう|ボルト/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番"; }
+function bitFor(t, dia) { const v = parseFloat(dia); return /釘|鋲|くぎ|びょう/.test(t) ? "" : /極細/.test(t) || v <= 3.1 ? "1番" : v >= 5.5 ? "3番" : "2番"; }
 function printSet() {
   const d = readForm(), set = SIZE_SETS[d.type];
   if (!set) { $("setNote").textContent = "全サイズの表があるのは、コーススレッド・スリムビス・極細ビス・皿タッピング・トラスタッピングです。"; return; }

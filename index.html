@@ -381,7 +381,9 @@ function drawScrew(ctx, x, y, w, h, head, fill, stroke, opt) {
   let hh, hw, hex = false;
   ctx.beginPath();
   if (opt.nail) {
-    hh = 6; hw = w * 0.5; ctx.rect(cx - hw, y, hw * 2, hh);
+    // 釘の頭は丸く（横から見て丸い山・七塚さん 2026-12-14）
+    hh = 8; hw = w * 0.5;
+    ctx.moveTo(cx - hw, y + hh); ctx.bezierCurveTo(cx - hw, y - hh * 0.3, cx + hw, y - hh * 0.3, cx + hw, y + hh); ctx.closePath();
   } else if (/トラス/.test(hd)) {
     hw = Math.min(w * 0.62, 26); hh = w * 0.4;
     ctx.moveTo(cx - hw, y + hh); ctx.bezierCurveTo(cx - hw, y - hh * 0.35, cx + hw, y - hh * 0.35, cx + hw, y + hh); ctx.closePath();
@@ -922,7 +924,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-14f";
+const VERSION = "2026-12-14g";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 

@@ -173,7 +173,7 @@ details[open] summary{margin-bottom:10px}
           <select id="material"><option>ユニクロ</option><option>ステンレス</option><option>黒</option><option>ブロンズ</option><option>クロメート</option><option>三価クロメート</option><option>真鍮</option><option value="">（書かない）</option></select>
         </label>
         <label>用途
-          <select id="use"><option>木材用</option><option>薄鉄板・木材用</option><option>軽天材用</option><option>鉄板用</option><option>コンクリート用</option><option value="">（書かない）</option></select>
+          <select id="use"><option>木材用</option><option>薄鉄板・木材用</option><option>軽天材用</option><option>鉄板用</option><option>コンクリート用</option><option>装飾用</option><option>木工作用</option><option value="">（書かない）</option></select>
         </label>
         <label>ドライバーのビット
           <select id="bit"><option>1番</option><option selected>2番</option><option>3番</option><option value="">（書かない）</option></select>
@@ -922,7 +922,7 @@ function renderShop(items, paper) {
 const $ = id => document.getElementById(id);
 const FIELDS = ["type", "dia", "len", "head", "material", "use", "bit", "memo"];
 const KEY = "bisu-label-v1";
-const VERSION = "2026-12-14c";
+const VERSION = "2026-12-14e";
 let previewShop = false;   // true の間、上の画像は「買い出しの一覧」（刷る用）。ビスをえらぶ・直すと、ラベルにもどる
 let mode = "roll", tab = "print", favs = [], shop = [], hist = [];
 
@@ -1377,8 +1377,10 @@ const OWNED = [
   ["コーススレッド", "3.8", 75, "黒", 2, "フレキ", ""],
   ...[25, 28, 32, 38, 45, 57, 65].map(l => ["コーススレッド（太軸）", "4.2", l, "鉄・ユニクロ", 2, "ラッパ", ""]),
   ["コーススレッド（太軸）", "4.2", 75, "鉄・ユニクロ", 2, "ラッパ", ""],
-  ["コーススレッド（太軸）", "4.8", 90, "ユニクロ", 2, "ラッパ", ""], ["コーススレッド（太軸）", "4.8", 120, "ユニクロ", 2, "ラッパ", ""]
-].map(r => ({ type: r[0], dia: r[1], len: String(r[2]), material: r[3], bit: r[4] + "番", head: r[5], memo: r[6], use: "", buy: !!r[7] }));   // buy：これから買うビス（ラベルだけ先に貼っておく）/* ---- A4 シート：選んだビスを追加リストに入れ、幅 50mm のますに詰めて、A4 いっぱいに並べる（白黒だけ） ---- */
+  ["コーススレッド（太軸）", "4.8", 90, "ユニクロ", 2, "ラッパ", ""], ["コーススレッド（太軸）", "4.8", 120, "ユニクロ", 2, "ラッパ", ""],
+  // 真中釘（七塚さん 2026-12-14）。釘はビットなし、用途は 9 番目
+  ["釘", "1.4", 16, "真鍮", 0, "", "", 0, "装飾用"], ["釘", "1.4", 19, "真鍮", 0, "", "", 0, "装飾用"]
+].map(r => ({ type: r[0], dia: r[1], len: String(r[2]), material: r[3], bit: r[4] ? r[4] + "番" : "", head: r[5], memo: r[6], use: r[8] || "", buy: !!r[7] }));   // buy：これから買うビス（ラベルだけ先に貼っておく）/* ---- A4 シート：選んだビスを追加リストに入れ、幅 50mm のますに詰めて、A4 いっぱいに並べる（白黒だけ） ---- */
 const A4 = { W: 200, H: 286, CAP: 280, CELL: 50, COLS: 4, MARGIN: 5, PX: 12, PREV: 4, MAXP: 8 };   // mm。紙のふち 5mm はあける。下の 6mm は「50mm の線」用
 const SHEET_KEY = KEY + "-sheet";
 let sheet = [];
